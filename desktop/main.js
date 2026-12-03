@@ -154,7 +154,7 @@ function showOperatorAddresses(){
   const nets = require('os').networkInterfaces();
   const ips = [].concat(...Object.values(nets)).filter(n => n && n.family === 'IPv4' && !n.internal).map(n => `http://${n.address}:8742/`);
   dialog.showMessageBox(win, {type: 'info', message: 'Operator screens',
-    detail: ips.length ? `On a phone or iPad on the same network as this computer, open:\n\n${ips.join('\n')}` : 'This computer is not on a network yet.'});
+    detail: ips.length ? `On a phone or iPad on the same network as this computer, open:\n\n${ips.join('\n')}\n\nOther computers can view and edit this show at:\n\n${ips.map(u => u + 'app').join('\n')}` : 'This computer is not on a network yet.'});
 }
 function buildMenu(){
   const mac = process.platform === 'darwin';

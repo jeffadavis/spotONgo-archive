@@ -50,6 +50,8 @@ Get it from [Releases](https://github.com/jeffadavis/spotONgo/releases/latest):
 - Live Eos follow over OSC (TCP, SLIP) with cue highlight and cue/label pull
 - Operator screens for iPad and iPhone served by the helper on the show network
 - Read-only Viewer mode for the spot caller
+- Shared editing: other computers open the host's address, view the show live, and can switch to Edit
+  (optionally behind an edit PIN). The helper keeps the master copy and passes changes to everyone.
 
 ## Updates
 
@@ -59,7 +61,7 @@ version they already have. Updates never modify show files.
 
 ## Building a release
 
-1. Make changes in `src/`.
+1. Make changes in `src/`. Run `node tests/collab.test.js` if you touched shared editing.
 2. Bump `APP_VERSION` in `src/app.html`.
 3. Run `python3 build.py`. This writes `dist/` and `version.json`.
 4. Commit and push to `main`. Installs pick it up the next time they open online.
@@ -70,6 +72,7 @@ version they already have. Updates never modify show files.
 | `src/launcher.html` | Self-updating wrapper that becomes `dist/spotONgo.html` |
 | `src/eos-bridge.src.js` | Eos helper source (OSC/SLIP, WebSocket, operator screen server, self-update) |
 | `src/operator.html` | iPad/iPhone operator screen, built into the helper |
+| `src/collab.js` | Shared-editing diff/merge core, pasted into the app and the helper (`node tests/collab.test.js` checks the copies match) |
 | `src/eos.js`, `src/eoscsv.js` | Eos ASCII and CSV parsers (also embedded in the app) |
 | `src/start/` | Start files and read-me for the download package |
 | `version.json` | What installs check for updates |

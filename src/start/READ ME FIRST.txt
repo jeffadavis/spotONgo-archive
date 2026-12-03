@@ -26,6 +26,17 @@ Spot caller view
   It shows a read-only cue sheet that follows Eos, with no editing tools or notes panel,
   and still feeds the operator iPads. Click "Exit viewer" to edit again.
 
+Editing from other computers
+  The helper window also lists an address like http://192.168.1.20:8742/app
+  Open it in Chrome or Edge on another computer on the same network. It shows the same show as the
+  host computer, read-only at first. Click "Edit" to make changes; they go to the host and to everyone
+  connected within a moment. (From your own copy of spotONgo.html you can also click "Join host".)
+  To stop other computers editing without permission, click "Edit PIN" on the host computer and
+  give the PIN only to people who should edit. Leave it blank to let anyone on the network edit.
+  If two people change the same field, the change the host receives last is kept. Changes to
+  different fields of the same cue are both kept. Undo only takes back your own changes.
+  Save from the host computer: that is where the show file lives.
+
 Operator iPads and phones
   The helper window lists an address like http://192.168.1.20:8742/
   Open it in Safari on any iPad or iPhone on the same network and pick a spot.

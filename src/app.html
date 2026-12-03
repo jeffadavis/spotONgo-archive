@@ -49,7 +49,7 @@ main{overflow:hidden;position:relative}
 .pad{padding:18px max(2vw,14px) 40px;max-width:1240px}
 footer.st{display:flex;gap:16px;padding:5px 14px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 .banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:var(--accSoft);font-size:14px}
-.banner[hidden]{display:none}
+.banner[hidden],.chip[hidden]{display:none}
 /* cue view */
 .cueview{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100%}
 .cueview.nodetail{grid-template-columns:minmax(0,1fr)}
@@ -375,12 +375,14 @@ let show = blankShow(), fileName = 'Not saved yet', fileHandle = null, dirty = f
 let view = 'cues', selCue = show.cues[0].id, hidden = new Set(), printSel = null, printMode = 'each', printOnOff = false, printLayout = 'modern';
 let undo = [], redo = [], pending = null, photoFor = null, downloads = null, recTimer = null;
 const snap = () => JSON.stringify(show);
+const mark = () => ({s:snap(), n:COLLAB.n});
+const unmark = e => collabUndoState(e);
 
-function markDirty(){ dirty = true; renderTop(); liveShare(); clearTimeout(recTimer); recTimer = setTimeout(saveRecovery, 800); }
-function mutate(fn, rerender=true){ undo.push(snap()); if (undo.length>200) undo.shift(); redo = []; fn(); markDirty(); if (rerender) render(); }
-function doUndo(){ if(!undo.length) return; redo.push(snap()); show = JSON.parse(undo.pop()); markDirty(); render(); toast('Undone'); }
-function doRedo(){ if(!redo.length) return; undo.push(snap()); show = JSON.parse(redo.pop()); markDirty(); render(); toast('Redone'); }
-function saveRecovery(){ try{ localStorage.setItem('fst-recovery', JSON.stringify({at:Date.now(), name:fileName, show})); }catch{} }
+function markDirty(){ dirty = !(remoteClient() && COLLAB.base); renderTop(); liveShare(); clearTimeout(recTimer); recTimer = setTimeout(saveRecovery, 800); }
+function mutate(fn, rerender=true){ undo.push(mark()); if (undo.length>200) undo.shift(); redo = []; fn(); markDirty(); if (rerender) render(); }
+function doUndo(){ if(!undo.length) return; redo.push(mark()); show = unmark(undo.pop()); markDirty(); render(); toast('Undone'); }
+function doRedo(){ if(!redo.length) return; undo.push(mark()); show = unmark(redo.pop()); markDirty(); render(); toast('Redone'); }
+function saveRecovery(){ if (remoteClient() && COLLAB.base) return; try{ localStorage.setItem('fst-recovery', JSON.stringify({at:Date.now(), name:fileName, show})); }catch{} }
 function clearRecovery(){ try{ localStorage.removeItem('fst-recovery'); }catch{} }
 
 let toastT;
@@ -490,8 +492,8 @@ function cueView(){
   const sel = show.cues.find(q=>q.id===selCue);
   return `<div class="cueview">${datalists()}<div class="gridcol">
     <div class="cuetools"><span class="hint">Spots:</span>${show.spots.map(p=>`<button class="chip" data-tog="${p.id}" aria-pressed="${!hidden.has(p.id)}">${esc(p.name)}</button>`).join('')}
-      <span class="sp"></span><button class="chip" data-act="liveToggle" aria-pressed="${LIVE.on}" title="Needs eos-bridge.js running on this computer">Follow Eos</button><span id="liveSt" class="livest"></span><button class="chip" data-act="liveHost" hidden title="The Eos console this computer follows">Console</button>
-      ${LIVE.on?`<label class="checks hint"><input type="checkbox" id="liveFollow" ${LIVE.follow?'checked':''}> Auto-scroll</label><button class="chip" data-act="livePull">Pull cues from Eos</button>`:''}
+      <span class="sp"></span><button class="chip" data-act="liveToggle" aria-pressed="${LIVE.on}" title="Needs eos-bridge.js running on this computer">Follow Eos</button><span id="liveSt" class="livest"></span><button class="chip" data-act="liveHost" hidden title="The Eos console this computer follows">Console</button><button class="chip" data-act="shareJoin" hidden title="Work on the show shared by another computer running the helper">Join host</button><span id="shareSt" class="livest ok"></span><button class="chip" data-act="sharePin" hidden title="PIN other computers need before they can edit">Edit PIN</button>
+      ${LIVE.on?`<label class="checks hint"><input type="checkbox" id="liveFollow" ${LIVE.follow?'checked':''}> Auto-scroll</label>${remoteClient()?'':'<button class="chip" data-act="livePull">Pull cues from Eos</button>'}`:''}
       <label class="hint" for="jump">Jump to LQ</label><input id="jump" style="width:90px" placeholder="e.g. 17">
       <button data-act="add">+ Cue after selected</button></div>
     <div class="gridwrap"><table class="grid"><thead><tr><th class="num stk">#</th><th class="lq stk" style="text-align:center">LQ</th>
@@ -517,7 +519,9 @@ function detailPanel(q){
    <p class="hint">Grey italic values are tracked from earlier cues. A yellow stripe means that spot is up during the cue. Pink color means a color change.</p></aside>`;
 }
 /* ---------- Live Eos (offline copy + eos-bridge.js) ---------- */
-const LIVE = {ws:null, on:false, eos:false, host:null, asked:false, follow:true, active:null, pending:null, pull:null, port:8742};
+const LIVE = {ws:null, on:false, eos:false, host:null, asked:false, follow:true, active:null, pending:null, pull:null, port:8742, server:''};
+const SERVED = /^https?:$/.test(location.protocol) && !inFrame && (location.port===String(LIVE.port) || /^\/(app|viewer)/.test(location.pathname));
+LIVE.server = SERVED ? location.host : (()=>{ try { return localStorage.getItem('spotongo.host') || ''; } catch { return ''; } })();
 function liveFind(list, num){ return show.cues.find(q => q.eos ? (q.eos.list===list && q.eos.num===num) : (q.lq===num || q.lq===list+'/'+num)); }
 function liveMark(){
   main.querySelectorAll('tr.cue.live-a, tr.cue.live-p').forEach(tr=>tr.classList.remove('live-a','live-p'));
@@ -531,7 +535,10 @@ function liveStatus(){ const el = main.querySelector('#liveSt'); if (!el) return
     `Live${LIVE.active ? ' · Q '+LIVE.active.num : ''}${LIVE.active && !liveFind(LIVE.active.list, LIVE.active.num) ? ' (not on sheet)' : ''}${LIVE.pending ? ' · next '+LIVE.pending.num : ''}`;
   el.className = 'livest ' + (LIVE.on && LIVE.eos ? 'ok' : LIVE.on ? 'warn' : '');
   const b = main.querySelector('[data-act=liveToggle]'); if (b) b.setAttribute('aria-pressed', LIVE.on);
-  const hb = main.querySelector('[data-act=liveHost]'); if (hb){ const ok = LIVE.on && LIVE.ws?.readyState===1; hb.hidden = !ok; hb.textContent = LIVE.host ? 'Console '+LIVE.host : 'Set console IP'; }
+  const hb = main.querySelector('[data-act=liveHost]'); if (hb){ const ok = LIVE.on && LIVE.ws?.readyState===1 && !remoteClient(); hb.hidden = !ok; hb.textContent = LIVE.host ? 'Console '+LIVE.host : 'Set console IP'; }
+  const ss = main.querySelector('#shareSt'); if (ss){ ss.textContent = shareStatus(); ss.title = COLLAB.peers.map(p=>`${p.ip}: ${p.role}`).join('\n'); }
+  const pb = main.querySelector('[data-act=sharePin]'); if (pb){ pb.hidden = !(collabUp() && COLLAB.role==='host'); pb.textContent = COLLAB.pinReq ? 'Edit PIN on' : 'Edit PIN'; }
+  const jb = main.querySelector('[data-act=shareJoin]'); if (jb){ jb.hidden = SERVED; jb.textContent = remoteClient() ? 'Host '+LIVE.server.replace(/:\d+$/,'') : 'Join host'; }
 }
 function liveSetHost(){
   if (!LIVE.ws || LIVE.ws.readyState!==1){ toast('Turn on Follow Eos first.'); return; }
@@ -541,12 +548,14 @@ function liveSetHost(){
 function liveSend(address, args=[]){ if (LIVE.ws?.readyState===1) LIVE.ws.send(JSON.stringify({address, args})); }
 function liveConnect(){
   if (location.protocol!=='file:' && inFrame){ toast('Live follow works in the offline copy of the app. Open the downloaded HTML file in Chrome or Edge.'); LIVE.on=false; liveStatus(); return; }
-  let ws; try { ws = new WebSocket('ws://localhost:'+LIVE.port); } catch(e){ toast('Could not reach the bridge: '+e.message); LIVE.on=false; liveStatus(); return; }
+  let ws; try { ws = new WebSocket('ws://'+(LIVE.server || 'localhost:'+LIVE.port)); } catch(e){ toast('Could not reach the bridge: '+e.message); LIVE.on=false; liveStatus(); return; }
   LIVE.ws = ws;
-  ws.onopen = () => { liveStatus(); liveShare(); };
+  ws.onopen = () => { if (LIVE.ws !== ws) return; collabHello(); liveStatus(); liveShare(); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (LIVE.ws !== ws) return;
+    if (/^(welcome|peers|doc|ops)$/.test(m.type)){ collabMessage(m); return; }
     if (m.type==='status'){ LIVE.eos = !!m.eos; LIVE.host = m.host ?? null; liveStatus();
-      if (m.host === '' && !LIVE.asked){ LIVE.asked = true; setTimeout(liveSetHost, 50); } return; }
+      if (m.host === '' && !LIVE.asked && !remoteClient()){ LIVE.asked = true; setTimeout(liveSetHost, 50); } return; }
     if (m.type!=='osc') return; const a = m.address; let r;
     if ((r = /^\/eos\/out\/active\/cue\/([^/]+)\/([^/]+)$/.exec(a))){ LIVE.active = {list:r[1], num:r[2]}; liveMark(); }
     else if ((r = /^\/eos\/out\/pending\/cue\/([^/]+)\/([^/]+)$/.exec(a))){ LIVE.pending = {list:r[1], num:r[2]}; liveMark(); }
@@ -557,12 +566,188 @@ function liveConnect(){
       if (r[3]==='0'){ const g = m.args||[]; LIVE.pull.cues.set(r[2], {num:r[2], label: typeof g[2]==='string' ? g[2] : '', up: typeof g[3]==='number' ? g[3]/1000 : null, scene: typeof g[28]==='string' ? g[28] : ''}); }
       if (LIVE.pull.cues.size >= LIVE.pull.count){ const p = LIVE.pull; LIVE.pull = null; clearTimeout(p.t); livePullApply(p); } }
   };
-  ws.onclose = () => { LIVE.ws = null; LIVE.eos = false; liveStatus(); if (LIVE.on) setTimeout(()=>{ if (LIVE.on && !LIVE.ws) liveConnect(); }, 3000); };
+  ws.onclose = () => { if (LIVE.ws !== ws) return; LIVE.ws = null; LIVE.eos = false; COLLAB.peers = []; liveStatus(); if (LIVE.on) setTimeout(()=>{ if (LIVE.on && !LIVE.ws) liveConnect(); }, 3000); };
   ws.onerror = () => {};
+}
+/* collab-core: field-level diff and apply for shared editing. The same block is pasted into src/app.html and
+   src/eos-bridge.src.js (tests/collab.test.js checks that all three match). Keep it Node 6 compatible:
+   no object spread, no optional chaining. Ops:
+     {p:path, v:value}  set a value            {p:path, d:1}  delete a key        {p:path, mk:1}  make sure an object exists
+     {p:path, ins:item, after:id|null}          {p:path, del:id}                   {p:path, ord:[ids]}   (lists of items with ids)
+   A path holds object keys and {id:'...'} steps into lists of items with ids, e.g. ['cues', {id:'k3'}, 'cells', 'sp1', 'action']. */
+var Collab = (function(){
+  var BAD = {'__proto__':1, 'constructor':1, 'prototype':1};
+  function isObj(x){ return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function isIdList(x){ return Array.isArray(x) && x.every(function(e){ return isObj(e) && typeof e.id === 'string'; }); }
+  function clone(x){ return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function same(a, b){ return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function index(list){ var m = Object.create(null); list.forEach(function(e){ m[e.id] = e; }); return m; }
+  function diff(a, b, path, out){
+    path = path || []; out = out || [];
+    var keys = Object.keys(a).concat(Object.keys(b).filter(function(k){ return !Object.prototype.hasOwnProperty.call(a, k); }));
+    keys.forEach(function(k){
+      var p = path.concat([k]), av = a[k], bv = b[k];
+      if (bv === undefined){ if (av !== undefined) out.push({p: p, d: 1}); return; }
+      if (av === undefined && isObj(bv)){ out.push({p: p, mk: 1}); diff({}, bv, p, out); return; }
+      if (isObj(av) && isObj(bv)){ diff(av, bv, p, out); return; }
+      if (isIdList(av) && isIdList(bv) && (av.length || bv.length)){ diffList(av, bv, p, out); return; }
+      if (!same(av, bv)) out.push({p: p, v: clone(bv)});
+    });
+    return out;
+  }
+  function diffList(a, b, p, out){
+    var ai = index(a), bi = index(b);
+    a.forEach(function(e){ if (!bi[e.id]) out.push({p: p, del: e.id}); });
+    var sim = a.filter(function(e){ return bi[e.id]; }).map(function(e){ return e.id; });
+    b.forEach(function(e, i){ if (ai[e.id]) return; var after = i ? b[i - 1].id : null;
+      out.push({p: p, ins: clone(e), after: after}); sim.splice(after === null ? 0 : sim.indexOf(after) + 1, 0, e.id); });
+    var want = b.map(function(e){ return e.id; });
+    if (sim.join('\n') !== want.join('\n')) out.push({p: p, ord: want});
+    b.forEach(function(e){ if (ai[e.id]) diff(ai[e.id], e, p.concat([{id: e.id}]), out); });
+  }
+  function find(list, id){ for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i]; return null; }
+  function walk(doc, p, n, create){
+    var cur = doc;
+    for (var i = 0; i < n; i++){ var k = p[i];
+      if (isObj(k)){ if (!Array.isArray(cur)) return null; cur = find(cur, String(k.id)); if (!cur) return null; continue; }
+      if (typeof k !== 'string' || BAD[k] || !isObj(cur)) return null;
+      if (cur[k] === undefined || cur[k] === null){ if (!create) return null; cur[k] = {}; }
+      cur = cur[k];
+    }
+    return cur;
+  }
+  function apply(doc, ops){
+    (ops || []).forEach(function(o){
+      if (!o || !Array.isArray(o.p) || !o.p.length) return;
+      if (o.ins !== undefined || o.del !== undefined || o.ord !== undefined){
+        var list = walk(doc, o.p, o.p.length, false); if (!Array.isArray(list)) return;
+        if (o.del !== undefined){ for (var i = list.length - 1; i >= 0; i--) if (list[i] && list[i].id === o.del) list.splice(i, 1); }
+        else if (o.ins !== undefined){ if (!isObj(o.ins) || typeof o.ins.id !== 'string' || find(list, o.ins.id)) return;
+          var at = 0; if (o.after !== null && o.after !== undefined){ var prev = find(list, o.after); at = prev ? list.indexOf(prev) + 1 : list.length; }
+          list.splice(at, 0, clone(o.ins)); }
+        else if (Array.isArray(o.ord)){ var pos = Object.create(null); o.ord.forEach(function(id, j){ pos[id] = j; });
+          var lead = [], groups = [], cur = lead;
+          list.forEach(function(e){ if (e && pos[e.id] !== undefined){ cur = [e]; groups.push(cur); } else cur.push(e); });
+          groups.sort(function(x, y){ return pos[x[0].id] - pos[y[0].id]; });
+          var res = lead; groups.forEach(function(g){ res = res.concat(g); });
+          list.length = 0; res.forEach(function(e){ list.push(e); }); }
+        return;
+      }
+      var last = o.p[o.p.length - 1]; if (typeof last !== 'string' || BAD[last]) return;
+      var box = walk(doc, o.p, o.p.length - 1, true); if (!isObj(box)) return;
+      if (o.d) delete box[last];
+      else if (o.mk){ if (!isObj(box[last])) box[last] = {}; }
+      else if (o.v !== undefined) box[last] = clone(o.v);
+    });
+    return doc;
+  }
+  return {diff: function(a, b){ return diff(a, b); }, apply: apply, clone: clone};
+})();
+/* collab-core end */
+
+/* ---------- Shared editing through the helper ----------
+   The helper keeps the master copy. This app sends its own changes as field-level ops and applies everyone else's.
+   Local changes that the helper has not confirmed yet stay on top of the master copy (so a field you are typing in
+   isn't overwritten under you), and the helper's order decides: the later edit to the same field wins everywhere. */
+const COLLAB = {id:null, role:null, pinReq:false, key:'', rev:0, base:null, shadow:null, pend:[], seq:0, log:[], n:0, peers:[], hold:false, t:null, rt:null, asked:false};
+const remoteClient = () => !!LIVE.server && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(LIVE.server);
+const canEdit = () => COLLAB.role==='host' || COLLAB.role==='editor';
+const collabUp = () => !!COLLAB.base && LIVE.ws?.readyState===1;
+const othersOn = () => COLLAB.peers.filter(p=>p.id!==COLLAB.id).length;
+const plain = s => { const o = Collab.clone(s); delete o.savedAt; delete o.savedBy; return JSON.stringify(o); };
+function collabSend(obj){ if (LIVE.ws?.readyState===1) LIVE.ws.send(JSON.stringify(obj)); }
+function collabHello(want){ collabSend({type:'hello', want: want || (remoteClient() && !VIEWER && COLLAB.role==='editor' ? 'edit' : remoteClient() ? 'view' : 'edit'), pin: COLLAB.pin || ''}); }
+function collabFlush(){
+  clearTimeout(COLLAB.t); COLLAB.t = null;
+  if (!COLLAB.base || !COLLAB.shadow || COLLAB.hold || !canEdit() || readOnly) return;
+  const ops = Collab.diff(COLLAB.shadow, show); if (!ops.length) return;
+  COLLAB.shadow = Collab.clone(show); const seq = ++COLLAB.seq; COLLAB.pend.push({seq, ops});
+  collabSend({type:'ops', seq, ops});
+  if (remoteClient() && LIVE.ws?.readyState===1){ clearTimeout(shareT); shareT = setTimeout(()=>{ try { LIVE.ws?.send(JSON.stringify({type:'show', data: opSnapshot()})); } catch {} }, 150); }
+}
+function collabSoon(){ if (COLLAB.base && !COLLAB.t) COLLAB.t = setTimeout(collabFlush, 120); }
+function collabLoad(){   // this app's show becomes the shared show for everyone
+  if (!LIVE.ws || LIVE.ws.readyState!==1 || !canEdit() || readOnly) return;
+  clearTimeout(COLLAB.t); COLLAB.t = null; COLLAB.pend = []; COLLAB.shadow = Collab.clone(show); COLLAB.hold = false;
+  collabSend({type:'load', show, name: fileName});
+}
+async function confirmReplaceForAll(){ return !collabUp() || !othersOn() || await ask(`This replaces the show for everyone connected (${othersOn()} other${othersOn()>1?'s':''}). Continue?`, 'Replace for everyone'); }
+/* re-render after someone else's change, keeping the caret in the field being typed in */
+function collabRender(){ if (COLLAB.rt) return; COLLAB.rt = requestAnimationFrame(()=>{ COLLAB.rt = null;
+  const a = document.activeElement, inMain = a && main.contains(a) && a.matches('input,textarea');
+  let key = null; if (inMain){ key = {c: a.closest('[data-c]')?.dataset.c, s: a.closest('td.cell')?.dataset.s, aside: !!a.closest('aside'), ds: JSON.stringify({...a.dataset}), ss: a.selectionStart, se: a.selectionEnd}; }
+  if (!show.cues.some(q=>q.id===selCue)) selCue = show.cues[0]?.id;
+  render();
+  if (!key) return;
+  const el = [...main.querySelectorAll('input,textarea')].find(x => x.closest('[data-c]')?.dataset.c===key.c && x.closest('td.cell')?.dataset.s===key.s && !!x.closest('aside')===key.aside && JSON.stringify({...x.dataset})===key.ds);
+  if (!el) return; COLLAB.refocus = true; el.focus({preventScroll:true}); COLLAB.refocus = false;
+  try { if (key.ss!=null) el.setSelectionRange(Math.min(key.ss, el.value.length), Math.min(key.se, el.value.length)); } catch {} }); }
+function collabRebase(){ show = Collab.clone(COLLAB.base); for (const b of COLLAB.pend) Collab.apply(show, b.ops); COLLAB.shadow = Collab.clone(show); }
+function collabAdopt(name, keepFile){
+  show = migrate(Collab.clone(COLLAB.base)).show; COLLAB.pend = []; COLLAB.shadow = Collab.clone(show); COLLAB.log = []; undo = []; redo = [];
+  if (!keepFile){ fileHandle = null; fileName = name ? name + ' (shared)' : 'Shared show'; }
+  dirty = false; isSample = false; readOnly = false; selCue = show.cues[0]?.id; setBanner(''); render();
+}
+function collabMessage(m){
+  if (m.type==='welcome'){ const was = COLLAB.role; COLLAB.id = m.id; COLLAB.role = m.role; COLLAB.pinReq = !!m.pin;
+    if (m.denied){ COLLAB.pin = ''; toast(m.denied==='wrong-pin' ? 'That edit PIN is not right.' : 'The host needs an edit PIN.'); if (m.denied==='need-pin') setTimeout(()=>collabRequestEdit(), 50); }
+    if (remoteClient()){ VIEWER = !canEdit(); if (canEdit() && was!=='editor') toast('Editing on. Your changes go to the host and everyone connected.'); if (was==='editor' && !canEdit()) toast('The host turned editing off for other computers.'); }
+    render(); return; }
+  if (m.type==='peers'){ COLLAB.peers = m.list || []; COLLAB.pinReq = !!m.pin; liveStatus(); return; }
+  if (m.type==='doc'){
+    if (!m.show){ COLLAB.key = ''; if (canEdit() && !remoteClient()) collabLoad(); else if (canEdit()) setTimeout(()=>{ if (!COLLAB.key) collabLoad(); }, 1500); return; }
+    const sameKey = m.key && m.key===COLLAB.key, mine = m.from && m.from===COLLAB.id;
+    COLLAB.base = Collab.clone(m.show); COLLAB.rev = m.rev; COLLAB.key = m.key;
+    if (mine){ return; }
+    if (sameKey && COLLAB.shadow){   // reconnected to the same shared show: resend what this app changed while away
+      const local = show; show = Collab.clone(COLLAB.base); COLLAB.shadow = Collab.clone(show); COLLAB.pend = []; const ops = Collab.diff(COLLAB.shadow, local); Collab.apply(show, ops);
+      collabFlush(); collabRender(); return; }
+    const meaningful = dirty || fileHandle || fileName!=='Not saved yet', differs = plain(show)!==plain(COLLAB.base);
+    if (!differs){ collabAdopt(m.name, true); return; }
+    if (canEdit() && meaningful && !m.from){
+      COLLAB.hold = true;
+      ask(`${remoteClient() ? 'The host' : 'The helper'} is already sharing "${COLLAB.base.meta?.title||'Untitled'}", which is different from the show you have open. Send yours to everyone, or switch to the shared one?`, 'Send mine to everyone', 'Use the shared show')
+        .then(mineWins=>{ COLLAB.hold = false; if (mineWins) collabLoad(); else { collabAdopt(m.name, false); toast('Switched to the shared show'); } });
+      return; }
+    if (!remoteClient() && dirty) toast('The show was replaced from another computer. Undo can\'t bring yours back, so save a copy first next time.');
+    collabAdopt(m.name, false); if (m.from) toast('Another computer opened a different show for everyone'); else if (remoteClient()) toast('Connected to the host: '+(show.meta.title||'Untitled show'));
+    return; }
+  if (m.type==='ops'){
+    if (!COLLAB.base || m.key!==COLLAB.key) return;
+    collabFlush(); Collab.apply(COLLAB.base, m.ops); COLLAB.rev = m.rev;
+    if (COLLAB.hold) return;
+    if (m.from===COLLAB.id){ COLLAB.pend = COLLAB.pend.filter(b=>b.seq>m.seq); return; }
+    COLLAB.log.push({n: ++COLLAB.n, ops: m.ops}); if (COLLAB.log.length>3000) COLLAB.log.shift();
+    collabRebase(); if (!remoteClient()){ dirty = true; clearTimeout(recTimer); recTimer = setTimeout(saveRecovery, 800); }
+    collabRender(); return; }
+}
+async function collabRequestEdit(){
+  if (!LIVE.ws || LIVE.ws.readyState!==1){ toast('Not connected to the host.'); return; }
+  if (COLLAB.pinReq && !COLLAB.pin){ const v = prompt('Edit PIN (ask whoever runs the host computer):', ''); if (v==null) return; COLLAB.pin = v.trim(); }
+  collabSend({type:'edit', want:'edit', pin: COLLAB.pin||''});
+}
+function collabSetPin(){
+  const v = prompt('Edit PIN for other computers. Leave it blank to let anyone on the show network edit:', ''); if (v==null) return;
+  collabSend({type:'pin', pin: v.trim()}); toast(v.trim() ? 'Edit PIN set. Other computers need it to edit.' : 'PIN cleared. Any computer on the network can edit.');
+}
+function collabJoin(){
+  const v = prompt('Host address to join (the computer running the helper), for example 192.168.1.20. Leave blank to use this computer:', LIVE.server && remoteClient() ? LIVE.server : ''); if (v==null) return;
+  let h = v.trim().replace(/^\w+:\/\//,'').replace(/\/.*$/,''); if (h && !/^[\w.\-\[\]:]+$/.test(h)){ toast('That does not look like an address.'); return; }
+  if (h && !/:\d+$/.test(h)) h += ':'+LIVE.port;
+  LIVE.server = h; try { h ? localStorage.setItem('spotongo.host', h) : localStorage.removeItem('spotongo.host'); } catch {}
+  COLLAB.key = ''; COLLAB.base = null; COLLAB.role = null; COLLAB.peers = [];
+  LIVE.ws?.close(); LIVE.ws = null; LIVE.on = true; liveConnect(); render();
+}
+function collabUndoState(e){ const s = JSON.parse(e.s); for (const b of COLLAB.log) if (b.n > e.n) Collab.apply(s, b.ops); return s; }   // undo only takes back your own edits
+function shareStatus(){
+  if (!COLLAB.base || !LIVE.ws || LIVE.ws.readyState!==1) return '';
+  const n = othersOn(), ed = COLLAB.peers.filter(p=>p.id!==COLLAB.id && p.role!=='viewer').length;
+  if (remoteClient()) return `Connected to host · ${canEdit() && !VIEWER ? 'editing' : 'viewing'}${n>1 ? ' · '+(n-1)+' other'+(n>2?'s':'') : ''}`;
+  return n ? `Shared with ${n} computer${n>1?'s':''}${ed ? ' ('+ed+' editing)' : ''}` : 'Sharing on';
 }
 /* share the sheet with operator screens served by the bridge */
 let shareT = null;
-function liveShare(){ if (!LIVE.ws || LIVE.ws.readyState!==1) return; clearTimeout(shareT); shareT = setTimeout(()=>{ try { LIVE.ws?.send(JSON.stringify({type:'show', data: opSnapshot()})); } catch {} }, 150); }
+function liveShare(){ collabSoon(); if (!LIVE.ws || LIVE.ws.readyState!==1 || remoteClient()) return; clearTimeout(shareT); shareT = setTimeout(()=>{ try { LIVE.ws?.send(JSON.stringify({type:'show', data: opSnapshot()})); } catch {} }, 150); }
 function opSnapshot(){
   const D = derive(), SN = spotNums(), F = ['action','intensity','character','frame','size','time','location','note'];
   return { title: show.meta.title||'', list: show.eos?.list||'1', at: Date.now(),
@@ -596,7 +781,7 @@ function livePullApply(p){
 }
 
 const GENERIC = new Set(['Action','Int','Time','Character','Color','Size','Location','Note','LQ','label']);
-function viewerClean(){ document.body.classList.toggle('viewer', VIEWER); const b = $('#bViewer'); if (b) b.textContent = VIEWER ? 'Exit viewer' : 'Viewer';
+function viewerClean(){ document.body.classList.toggle('viewer', VIEWER); const b = $('#bViewer'); if (b) b.textContent = VIEWER ? (remoteClient() && COLLAB.base ? 'Edit' : 'Exit viewer') : 'Viewer';
   if (!VIEWER) return; main.querySelectorAll('.grid input').forEach(i => { i.readOnly = true; if (GENERIC.has(i.placeholder)) i.placeholder = ''; });
   main.querySelectorAll('[draggable=true]').forEach(e => e.draggable = false); }
 function addCueAtEnd(focusSel){
@@ -1140,12 +1325,14 @@ function safeName(){ return (show.meta.title||'Untitled show').replace(/[\\/:*?"
 async function loadText(text, name, handle=null){
   let obj; try { obj = JSON.parse(text); } catch { toast('That file is not a show file.'); return; }
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.cues)) { toast('That file is not a show file.'); return; }
+  if (remoteClient() && COLLAB.base && !canEdit()){ toast('You are viewing the host\'s show. Press Edit to make changes.'); return; }
+  if (!await confirmReplaceForAll()) return;
   const r = migrate(obj);
   show = r.show; fileName = name; fileHandle = handle; dirty = false; isSample = false; readOnly = r.newer; undo = []; redo = [];
   selCue = show.cues[0]?.id; hidden = new Set(); printSel = null; clearRecovery();
   setBanner(r.newer ? `This show was saved by a newer version of the app (format v${r.from}). It is open read-only so nothing is lost. Update the app to edit it.`
     : r.from < FORMAT_VERSION ? `Upgraded this show from format v${r.from} to v${FORMAT_VERSION}. The original file is unchanged until you save.` : '');
-  render(); toast('Opened '+name);
+  render(); collabLoad(); toast('Opened '+name);
 }
 async function openFile(){
   if (dirty && !await ask('Discard unsaved changes to this show?','Discard')) return;
@@ -1170,13 +1357,15 @@ async function saveDownload(name, data, type){
 }
 async function newShow(){
   if (dirty && !await ask('Discard unsaved changes and start a new show?','Start new')) return;
+  if (!await confirmReplaceForAll()) return;
   show = blankShow(); fileName = 'Not saved yet'; fileHandle=null; dirty=false; isSample=false; readOnly=false; undo=[]; redo=[]; selCue=show.cues[0].id; hidden=new Set(); printSel=null;
-  setBanner(''); view='setup'; render(); toast('New show. Start with the show setup.');
+  setBanner(''); view='setup'; render(); collabLoad(); toast('New show. Start with the show setup.');
 }
 
 /* ---------- events ---------- */
 $('#tabs').addEventListener('click', e=>{ const b=e.target.closest('button[data-v]'); if(b){ view=b.dataset.v; render(); } });
-$('#bViewer').onclick = () => { VIEWER = !VIEWER; if (VIEWER){ view = 'cues'; if (!LIVE.on && !inFrame){ LIVE.on = true; liveConnect(); } } history.replaceState(null, '', location.pathname + (VIEWER ? '#viewer' : '')); render(); };
+$('#bViewer').onclick = () => { if (remoteClient() && COLLAB.base && VIEWER && !canEdit()){ collabRequestEdit(); return; }
+  VIEWER = !VIEWER; if (VIEWER){ view = 'cues'; if (!LIVE.on && !inFrame){ LIVE.on = true; liveConnect(); } } history.replaceState(null, '', location.pathname + (VIEWER ? '#viewer' : '')); render(); };
 $('#bNew').onclick = newShow; $('#bOpen').onclick = openFile; $('#bSave').onclick = ()=>save(false); $('#bSaveAs').onclick = ()=>save(true);
 $('#bUndo').onclick = doUndo; $('#bRedo').onclick = doRedo;
 $('#eosIn').addEventListener('change', e=>{ const f=e.target.files[0]; if(f) eiChoose(f); });
@@ -1200,7 +1389,7 @@ const main = $('#main');
 const cueOf = el => show.cues.find(q=>q.id===el.closest('[data-c]')?.dataset.c);
 main.addEventListener('focusin', e=>{
   const t = e.target; if (!t.matches('input,textarea,select')) return;
-  pending = snap();
+  if (!COLLAB.refocus) pending = mark();
   const tr = t.closest('tr.cue'); if (tr) selectCue(tr.dataset.c);
 });
 main.addEventListener('input', e=>{
@@ -1243,7 +1432,7 @@ main.addEventListener('change', e=>{
       view!=='cues' || ds.q==='bookmark' || ds.rto!==undefined || ds.q==='rehGiven');
     return;
   }
-  if (pending && pending !== snap()){ undo.push(pending); redo=[]; pending = snap(); renderTop(); }
+  if (pending && pending.s !== snap()){ undo.push(pending); redo=[]; pending = mark(); renderTop(); }
   if ((ds.colf || ds.fr!==undefined) && view==='setup'){ render(); return; }
   if (ds.q==='scene' || ds.q==='rehNote' || ds.q==='callerNote' || ds.q==='lq' || ds.q==='label' || ds.p==='name' || ds.fr!==undefined || ds.p==='operator' || ds.p==='location' || ds.lst==='actions'){
     if (view==='cues') { render(); } }
@@ -1276,6 +1465,8 @@ main.addEventListener('click', async e=>{
   if (act==='goto'){ selCue = cueOf(b).id; view='cues'; render(); main.querySelector(`tr.cue[data-c="${selCue}"]`)?.scrollIntoView({block:'center'}); return; }
   if (act==='liveToggle'){ LIVE.on = !LIVE.on; if (LIVE.on) liveConnect(); else { LIVE.ws?.close(); LIVE.ws=null; LIVE.active=LIVE.pending=null; } render(); return; }
   if (act==='liveHost'){ liveSetHost(); return; }
+  if (act==='shareJoin'){ collabJoin(); return; }
+  if (act==='sharePin'){ collabSetPin(); return; }
   if (readOnly || VIEWER){ if (!VIEWER) toast('Read-only'); return; }
   const qi = show.cues.findIndex(q=>q.id===selCue);
   const spId = b.closest('[data-sp]')?.dataset.sp, sp = show.spots.find(p=>p.id===spId);
@@ -1381,12 +1572,12 @@ $('#bTheme').onclick = () => { const t = THEMES[(THEMES.indexOf(getTheme()) + 1)
 applyTheme(getTheme());
 document.addEventListener('click', e=>{ if (e.target.id==='autoUpd'){ e.preventDefault(); const off = localStorage.getItem('spotongo.autoupdate')==='off';
   localStorage.setItem('spotongo.autoupdate', off ? 'on' : 'off'); renderTop(); toast(off ? 'Auto-update on: newer versions load when this file opens online.' : 'Auto-update off: this file keeps running the version it has.'); } });
-if (VIEWER && !inFrame){ LIVE.on = true; liveConnect(); }
+if ((VIEWER || SERVED) && !inFrame){ LIVE.on = true; liveConnect(); }
 render();
 if (DESK) DESK.onOpenFile(async f => { if (dirty && !await ask('Discard unsaved changes to this show?','Discard')) return; await loadText(f.text, f.name, deskHandle(f)); });
-try { const r = JSON.parse(localStorage.getItem('fst-recovery')||'null');
+if (!(SERVED && remoteClient())) try { const r = JSON.parse(localStorage.getItem('fst-recovery')||'null');
   if (r && r.show){ setBanner(`Unsaved work found: <b>${esc(r.show.meta?.title||'Untitled')}</b> from ${esc(new Date(r.at).toLocaleString())}. <button data-rec="1" class="pri">Recover it</button><button data-rec="0">Discard</button>`);
-    $('#banner').onclick = e=>{ const b=e.target.closest('[data-rec]'); if(!b) return; if(b.dataset.rec==='1'){ const m=migrate(r.show); show=m.show; fileName=(r.name||'Recovered')+' (recovered)'; isSample=false; selCue=show.cues[0].id; dirty=true; render(); } else clearRecovery(); setBanner(''); $('#banner').onclick=null; }; }
+    $('#banner').onclick = e=>{ const b=e.target.closest('[data-rec]'); if(!b) return; if(b.dataset.rec==='1'){ const m=migrate(r.show); show=m.show; fileName=(r.name||'Recovered')+' (recovered)'; isSample=false; selCue=show.cues[0].id; dirty=true; render(); collabLoad(); } else clearRecovery(); setBanner(''); $('#banner').onclick=null; }; }
   else setBanner('New show. Fill in Show setup, import from Eos, or Open an existing show file.');
 } catch {}
 }
