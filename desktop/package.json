@@ -1,0 +1,81 @@
+{
+  "name": "spotongo",
+  "productName": "spotONgo",
+  "version": "1.0.0",
+  "description": "Followspot tracking sheets for ETC Eos productions",
+  "author": "Davis Entertainment, LLC",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "python3 build/make-icons.py",
+    "dist:mac": "electron-builder --mac --universal",
+    "dist:mac-legacy": "electron-builder --mac --x64 --config electron-builder.legacy.js",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.davisentertainment.spotongo",
+    "copyright": "© Davis Entertainment, LLC",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/spotONgo.html",
+        "to": "spotONgo.html"
+      },
+      {
+        "from": "../dist/eos-bridge.js",
+        "to": "eos-bridge.js"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "spoton",
+        "name": "spotONgo show",
+        "description": "spotONgo show file",
+        "mimeType": "application/x-spoton",
+        "role": "Editor",
+        "rank": "Owner",
+        "icon": "spoton"
+      }
+    ],
+    "artifactName": "spotONgo-${version}-${os}.${ext}",
+    "publish": null,
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "artifactName": "spotONgo-${version}-mac.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "spotONgo-${version}-windows-setup.${ext}"
+    }
+  }
+}

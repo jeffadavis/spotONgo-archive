@@ -1,0 +1,69 @@
+# Builds the spotONgo desktop app for Mac and Windows.
+# Push a tag like desktop-v1.0.0 (matching "version" in desktop/package.json) to publish a release;
+# run it by hand from the Actions tab to just build and download the files.
+name: Desktop app
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            scripts: dist:mac dist:mac-legacy
+          - os: windows-latest
+            scripts: dist:win
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: for s in ${{ matrix.scripts }}; do npm run "$s"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            desktop/out/*.dmg
+            desktop/out/*.zip
+            desktop/out/*.exe
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#desktop-v}"
+          cat > notes.md <<NOTES
+          | Download | For |
+          | --- | --- |
+          | spotONgo-$v-mac.dmg | Mac, macOS 13 Ventura or later (Intel and Apple Silicon) |
+          | spotONgo-$v-mac-10.11-and-later.zip | Older Macs, OS X 10.11 El Capitan or later |
+          | spotONgo-$v-windows-setup.exe | Windows 10 or later |
+
+          The show editor inside updates itself each time the app opens online, like the browser version.
+          Show files (.spoton) are the same in the desktop app and the browser.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "spotONgo desktop $v" --notes-file notes.md

@@ -1128,6 +1128,9 @@ function eiApply(){
 
 /* ---------- files ---------- */
 const canFSA = !inFrame && 'showOpenFilePicker' in window;
+/* desktop app (Electron): native Open/Save dialogs and .spoton files opened from Finder or Explorer. Same file format. */
+const DESK = (!inFrame && window.spotongoDesktop) || null;
+const deskHandle = f => ({name: f.name, path: f.path, async createWritable(){ let d = ''; return {write: async t => { d += t; }, close: () => DESK.writeFile(f.path, d)}; }});
 function serialize(){ show.formatVersion = FORMAT_VERSION; show.savedBy = 'spotONgo '+APP_VERSION; show.savedAt = new Date().toISOString(); return JSON.stringify(show, null, 1); }
 function safeName(){ return (show.meta.title||'Untitled show').replace(/[\\/:*?"<>|]+/g,'').trim() + EXT; }
 async function loadText(text, name, handle=null){
@@ -1142,6 +1145,7 @@ async function loadText(text, name, handle=null){
 }
 async function openFile(){
   if (dirty && !await ask('Discard unsaved changes to this show?','Discard')) return;
+  if (DESK){ try { const f = await DESK.openDialog(); if (f) await loadText(f.text, f.name, deskHandle(f)); } catch(e){ toast('Could not open: '+e.message); } return; }
   if (canFSA){ try { const [h] = await showOpenFilePicker({types:[{description:'Show file', accept:{'application/json':[EXT,'.spotshow','.json']}}]}); const f = await h.getFile(); await loadText(await f.text(), f.name, h); } catch(e){ if(e.name!=='AbortError') toast('Could not open: '+e.message); } return; }
   $('#fileIn').value=''; $('#fileIn').click();
 }
@@ -1150,6 +1154,7 @@ async function save(as=false){
   if (readOnly && !as){ toast('Read-only: this show is from a newer app version.'); return; }
   try {
     if (!as && fileHandle){ await writeHandle(fileHandle); }
+    else if (DESK){ const f = await DESK.saveDialog(fileHandle?.name || safeName()); if (!f) return; const h = deskHandle(f); await writeHandle(h); fileHandle = h; fileName = h.name; }
     else if (canFSA){ const h = await showSaveFilePicker({suggestedName: fileHandle?.name || safeName(), types:[{description:'Show file', accept:{'application/json':[EXT]}}]}); await writeHandle(h); fileHandle = h; fileName = h.name; }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([serialize()],{type:'application/json'})); a.download = safeName(); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); fileName = safeName(); }
     dirty = false; isSample = false; clearRecovery(); renderTop(); toast('Saved '+fileName);
@@ -1355,6 +1360,7 @@ document.addEventListener('click', e=>{ if (e.target.id==='autoUpd'){ e.preventD
   localStorage.setItem('spotongo.autoupdate', off ? 'on' : 'off'); renderTop(); toast(off ? 'Auto-update on: newer versions load when this file opens online.' : 'Auto-update off: this file keeps running the version it has.'); } });
 if (VIEWER && !inFrame){ LIVE.on = true; liveConnect(); }
 render();
+if (DESK) DESK.onOpenFile(async f => { if (dirty && !await ask('Discard unsaved changes to this show?','Discard')) return; await loadText(f.text, f.name, deskHandle(f)); });
 try { const r = JSON.parse(localStorage.getItem('fst-recovery')||'null');
   if (r && r.show){ setBanner(`Unsaved work found: <b>${esc(r.show.meta?.title||'Untitled')}</b> from ${esc(new Date(r.at).toLocaleString())}. <button data-rec="1" class="pri">Recover it</button><button data-rec="0">Discard</button>`);
     $('#banner').onclick = e=>{ const b=e.target.closest('[data-rec]'); if(!b) return; if(b.dataset.rec==='1'){ const m=migrate(r.show); show=m.show; fileName=(r.name||'Recovered')+' (recovered)'; isSample=false; selCue=show.cues[0].id; dirty=true; render(); } else clearRecovery(); setBanner(''); $('#banner').onclick=null; }; }
