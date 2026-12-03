@@ -26,7 +26,9 @@ const saveSettings = () => { try { fs.writeFileSync(SETTINGS, JSON.stringify({ho
 const OPEN_APP = args.includes('--open');
 const BRIDGE_VERSION = '__BRIDGE_VERSION__';
 const UPDATE_URL = process.env.SPOTONGO_UPDATE_URL || '__UPDATE_URL__';
-const APP_FILES = ['spotONgo.html', 'Followspot Tracking.html', 'index.html'].map(n => path.join(__dirname, n));
+// next to this file; in the desktop app, also its resources folder (an updated helper runs from the settings folder)
+const APP_DIRS = [__dirname, process.resourcesPath, path.join(path.dirname(process.execPath), '..', 'Resources'), path.join(path.dirname(process.execPath), 'resources')].filter(Boolean);
+const APP_FILES = [].concat.apply([], APP_DIRS.map(d => ['spotONgo.html', 'Followspot Tracking.html', 'index.html'].map(n => path.join(d, n))));
 const WS_PORT = +opt('ws', 8742), LOCAL_ONLY = args.includes('--local');
 const OP_HTML = Buffer.from('__OPERATOR_B64__', 'base64');
 const log = (...m) => console.log(new Date().toLocaleTimeString(), ...m);
