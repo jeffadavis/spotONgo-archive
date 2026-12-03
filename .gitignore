@@ -1,3 +1,5 @@
 __pycache__/
 *.bak
 .DS_Store
+desktop/node_modules/
+desktop/out/

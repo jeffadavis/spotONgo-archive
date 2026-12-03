@@ -20,6 +20,28 @@ Get **[spotONgo.zip](dist/spotONgo.zip)** and unzip it. Inside:
 
 Following Eos live needs [Node.js](https://nodejs.org) installed once.
 
+## Desktop app (Mac and Windows)
+
+The desktop app is the same spotONgo in its own window, with the Eos helper built in:
+no Node.js, no Terminal window. Show files get their own icon and open with a double-click.
+Get it from [Releases](https://github.com/jeffadavis/spotONgo/releases/latest):
+
+| Download | For |
+| --- | --- |
+| `spotONgo-<version>-mac.dmg` | macOS 13 Ventura or later (Intel and Apple Silicon) |
+| `spotONgo-<version>-mac-10.11-and-later.zip` | Older Macs, OS X 10.11 El Capitan or later |
+| `spotONgo-<version>-windows-setup.exe` | Windows 10 or later |
+
+- **Same files everywhere.** The desktop app and the browser read and write the same `.spoton` files.
+  On an iPad, use the browser version and its Open button.
+- **Updates.** The show editor inside updates itself each time the app opens online, exactly like
+  `spotONgo.html` in a browser, and the Eos helper updates with it. When a new version of the desktop
+  app itself comes out (rare), it shows a message with a Download button.
+- **First launch.** The app is not signed with an Apple or Microsoft certificate yet. On a Mac,
+  right-click the app and choose Open the first time (on macOS 15 and later, use System Settings >
+  Privacy & Security > Open Anyway). On Windows, choose More info > Run anyway.
+- **Operator screens.** Help > Operator Screen Addresses lists the addresses to open on phones and iPads.
+
 ## Features
 
 - Cue sheet with tracking for character, color, size and intensity per spot
@@ -54,5 +76,17 @@ version they already have. Updates never modify show files.
 | `src/eos.js`, `src/eoscsv.js` | Eos ASCII and CSV parsers (also embedded in the app) |
 | `src/start/` | Start files and read-me for the download package |
 | `version.json` | What installs check for updates |
+| `desktop/` | Desktop app (Electron). Uses `dist/spotONgo.html` and `dist/eos-bridge.js` as they are |
+
+### Desktop releases
+
+1. Run `python3 build.py` so `dist/` is current.
+2. Bump `version` in `desktop/package.json`, commit and push.
+3. Push a tag `desktop-v<version>` (for example `desktop-v1.0.1`). GitHub Actions builds the Mac,
+   older Mac and Windows downloads and publishes the release. Installed desktop apps then offer it.
+
+Only changes to the desktop wrapper (`desktop/`) need a desktop release. App changes reach desktop
+installs through the normal release steps above. To try it locally: `cd desktop && npm install && npm start`.
+To redraw the icons: `python3 desktop/build/make-icons.py`.
 
 © Davis Entertainment, LLC
