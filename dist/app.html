@@ -79,7 +79,7 @@ tr.cue.sel td{background:var(--accSoft)}
 tr.cue.live-a td.num,tr.cue.live-a td.lq{background:#1f9d55;color:#fff}tr.cue.live-a td.lq input{color:#fff}
 tr.cue.live-p td.num{box-shadow:inset 0 0 0 3px var(--acc)}
 .livest{font-size:13px;color:var(--mute)}.livest.ok{color:#1f9d55;font-weight:600}.livest.warn{color:#c77700}
-.chip[data-act=liveToggle][aria-pressed=true]{background:#1f9d55;color:#fff;border-color:#1f9d55;opacity:1;text-decoration:none}
+.chip[data-act=liveToggle][aria-pressed=true],.chip[data-act=shareToggle][aria-pressed=true]{background:#1f9d55;color:#fff;border-color:#1f9d55;opacity:1;text-decoration:none}
 tr.cue.sel td.cell .blk{background:var(--panel)}
 .marks{display:flex;justify-content:center;gap:3px;margin-top:4px}
 .grid td.num{cursor:grab;user-select:none}
@@ -455,7 +455,7 @@ function renderNow(){
   else if (view==='notes') m.innerHTML = `<div class="view"><div class="pad">${notesView()}</div></div>`;
   else if (view==='print') m.innerHTML = printView();
   else if (view==='eos') m.innerHTML = `<div class="view"><div class="pad">${importView()}</div></div>`;
-  if (view==='cues'){ const g=m.querySelector('.gridwrap'); if(keep!=null){ g.scrollTop=keep; g.scrollLeft=keepX; } refreshDerived(); if (LIVE.on){ const f=LIVE.follow; LIVE.follow=false; liveMark(); LIVE.follow=f; } }
+  if (view==='cues'){ const g=m.querySelector('.gridwrap'); if(keep!=null){ g.scrollTop=keep; g.scrollLeft=keepX; } refreshDerived(); if (LIVE.on){ const f=LIVE.follow; LIVE.follow=false; liveMark(); LIVE.follow=f; } else liveStatus(); }
   else if (keepV!=null && m.querySelector('.view')) m.querySelector('.view').scrollTop = keepV;
   if (view==='print'){ $('#printOut').innerHTML = sheetsHTML(); $('#pgsz').textContent = pageCSS(); }
 }
@@ -493,7 +493,7 @@ function cueView(){
   const sel = show.cues.find(q=>q.id===selCue);
   return `<div class="cueview">${datalists()}<div class="gridcol">
     <div class="cuetools"><span class="hint">Spots:</span>${show.spots.map(p=>`<button class="chip" data-tog="${p.id}" aria-pressed="${!hidden.has(p.id)}">${esc(p.name)}</button>`).join('')}
-      <span class="sp"></span><button class="chip" data-act="liveToggle" aria-pressed="${LIVE.on}" title="Needs eos-bridge.js running on this computer">Follow Eos</button><span id="liveSt" class="livest"></span><button class="chip" data-act="liveHost" hidden title="The Eos console this computer follows">Console</button><button class="chip" data-act="shareJoin" hidden title="Work on the show shared by another computer running the helper">Join host</button><span id="shareSt" class="livest ok"></span><button class="chip" data-act="sharePin" hidden title="PIN other computers need before they can edit">Edit PIN</button>
+      <span class="sp"></span><button class="chip" data-act="liveToggle" aria-pressed="${LIVE.on}" title="Needs eos-bridge.js running on this computer">Follow Eos</button><span id="liveSt" class="livest"></span><button class="chip" data-act="liveHost" hidden title="The Eos console this computer follows">Console</button><button class="chip" data-act="shareToggle" aria-pressed="false" hidden title="Let other computers on the network view and edit this show (needs the helper running on this computer)">Share</button><button class="chip" data-act="shareJoin" hidden title="Work on the show shared by another computer running the helper">Join host</button><span id="shareSt" class="livest ok"></span><button class="chip" data-act="sharePin" hidden title="PIN other computers need before they can edit">Edit PIN</button>
       ${LIVE.on?`<label class="checks hint"><input type="checkbox" id="liveFollow" ${LIVE.follow?'checked':''}> Auto-scroll</label>${remoteClient()?'':'<button class="chip" data-act="livePull">Pull cues from Eos</button>'}`:''}
       <label class="hint" for="jump">Jump to LQ</label><input id="jump" style="width:90px" placeholder="e.g. 17">
       <button data-act="add">+ Cue after selected</button></div>
@@ -520,7 +520,8 @@ function detailPanel(q){
    <p class="hint">Grey italic values are tracked from earlier cues. A yellow stripe means that spot is up during the cue. Pink color means a color change.</p></aside>`;
 }
 /* ---------- Live Eos (offline copy + eos-bridge.js) ---------- */
-const LIVE = {ws:null, on:false, eos:false, host:null, asked:false, follow:true, active:null, pending:null, pull:null, port:8742, server:''};
+const LIVE = {ws:null, on:false, eos:false, host:null, asked:false, follow:true, active:null, pending:null, pull:null, port:8742, server:'', share:false};
+const wantConn = () => LIVE.on || LIVE.share;   // the helper connection carries both Eos follow and shared editing
 const SERVED = /^https?:$/.test(location.protocol) && !inFrame && (location.port===String(LIVE.port) || /^\/(app|viewer)/.test(location.pathname));
 LIVE.server = SERVED ? location.host : (()=>{ try { return localStorage.getItem('spotongo.host') || ''; } catch { return ''; } })();
 function liveFind(list, num){ return show.cues.find(q => q.eos ? (q.eos.list===list && q.eos.num===num) : (q.lq===num || q.lq===list+'/'+num)); }
@@ -537,8 +538,9 @@ function liveStatus(){ const el = main.querySelector('#liveSt'); if (!el) return
   el.className = 'livest ' + (LIVE.on && LIVE.eos ? 'ok' : LIVE.on ? 'warn' : '');
   const b = main.querySelector('[data-act=liveToggle]'); if (b) b.setAttribute('aria-pressed', LIVE.on);
   const hb = main.querySelector('[data-act=liveHost]'); if (hb){ const ok = LIVE.on && LIVE.ws?.readyState===1 && !remoteClient(); hb.hidden = !ok; hb.textContent = LIVE.host ? 'Console '+LIVE.host : 'Set console IP'; }
-  const ss = main.querySelector('#shareSt'); if (ss){ ss.textContent = shareStatus(); ss.title = COLLAB.peers.map(p=>`${p.ip}: ${p.role}`).join('\n'); }
+  const ss = main.querySelector('#shareSt'); if (ss){ ss.textContent = shareStatus() || (LIVE.share && !LIVE.on && (!LIVE.ws || LIVE.ws.readyState!==1) ? (remoteClient() ? 'Host not answering' : 'Helper not running. Double-click Start spotONgo.') : ''); ss.title = COLLAB.peers.map(p=>`${p.ip}: ${p.role}`).join('\n'); }
   const pb = main.querySelector('[data-act=sharePin]'); if (pb){ pb.hidden = !(collabUp() && COLLAB.role==='host'); pb.textContent = COLLAB.pinReq ? 'Edit PIN on' : 'Edit PIN'; }
+  const sb = main.querySelector('[data-act=shareToggle]'); if (sb){ sb.hidden = SERVED || remoteClient(); sb.setAttribute('aria-pressed', LIVE.share || collabUp()); }
   const jb = main.querySelector('[data-act=shareJoin]'); if (jb){ jb.hidden = SERVED; jb.textContent = remoteClient() ? 'Host '+LIVE.server.replace(/:\d+$/,'') : 'Join host'; }
 }
 function liveSetHost(){
@@ -549,6 +551,7 @@ function liveSetHost(){
 function liveSend(address, args=[]){ if (LIVE.ws?.readyState===1) LIVE.ws.send(JSON.stringify({address, args})); }
 function liveConnect(){
   if (location.protocol!=='file:' && inFrame){ toast('Live follow works in the offline copy of the app. Open the downloaded HTML file in Chrome or Edge.'); LIVE.on=false; liveStatus(); return; }
+  if (LIVE.ws && LIVE.ws.readyState < 2) return;
   let ws; try { ws = new WebSocket('ws://'+(LIVE.server || 'localhost:'+LIVE.port)); } catch(e){ toast('Could not reach the bridge: '+e.message); LIVE.on=false; liveStatus(); return; }
   LIVE.ws = ws;
   ws.onopen = () => { if (LIVE.ws !== ws) return; collabHello(); liveStatus(); liveShare(); };
@@ -556,8 +559,8 @@ function liveConnect(){
     if (LIVE.ws !== ws) return;
     if (/^(welcome|peers|doc|ops)$/.test(m.type)){ collabMessage(m); return; }
     if (m.type==='status'){ LIVE.eos = !!m.eos; LIVE.host = m.host ?? null; liveStatus();
-      if (m.host === '' && !LIVE.asked && !remoteClient()){ LIVE.asked = true; setTimeout(liveSetHost, 50); } return; }
-    if (m.type!=='osc') return; const a = m.address; let r;
+      if (m.host === '' && !LIVE.asked && LIVE.on && !remoteClient()){ LIVE.asked = true; setTimeout(liveSetHost, 50); } return; }
+    if (m.type!=='osc' || !LIVE.on) return; const a = m.address; let r;
     if ((r = /^\/eos\/out\/active\/cue\/([^/]+)\/([^/]+)$/.exec(a))){ LIVE.active = {list:r[1], num:r[2]}; liveMark(); }
     else if ((r = /^\/eos\/out\/pending\/cue\/([^/]+)\/([^/]+)$/.exec(a))){ LIVE.pending = {list:r[1], num:r[2]}; liveMark(); }
     else if (/^\/eos\/out\/active\/cue$/.test(a) && !m.args?.length){ LIVE.active = null; liveMark(); }
@@ -567,7 +570,7 @@ function liveConnect(){
       if (r[3]==='0'){ const g = m.args||[]; LIVE.pull.cues.set(r[2], {num:r[2], label: typeof g[2]==='string' ? g[2] : '', up: typeof g[3]==='number' ? g[3]/1000 : null, scene: typeof g[28]==='string' ? g[28] : ''}); }
       if (LIVE.pull.cues.size >= LIVE.pull.count){ const p = LIVE.pull; LIVE.pull = null; clearTimeout(p.t); livePullApply(p); } }
   };
-  ws.onclose = () => { if (LIVE.ws !== ws) return; LIVE.ws = null; LIVE.eos = false; COLLAB.peers = []; liveStatus(); if (LIVE.on) setTimeout(()=>{ if (LIVE.on && !LIVE.ws) liveConnect(); }, 3000); };
+  ws.onclose = () => { if (LIVE.ws !== ws) return; LIVE.ws = null; LIVE.eos = false; COLLAB.peers = []; liveStatus(); if (wantConn()) setTimeout(()=>{ if (wantConn() && !LIVE.ws) liveConnect(); }, 3000); };
   ws.onerror = () => {};
 }
 /* collab-core: field-level diff and apply for shared editing. The same block is pasted into src/app.html and
@@ -737,7 +740,7 @@ function collabJoin(){
   if (h && !/:\d+$/.test(h)) h += ':'+LIVE.port;
   LIVE.server = h; try { h ? localStorage.setItem('spotongo.host', h) : localStorage.removeItem('spotongo.host'); } catch {}
   COLLAB.key = ''; COLLAB.base = null; COLLAB.role = null; COLLAB.peers = [];
-  LIVE.ws?.close(); LIVE.ws = null; LIVE.on = true; liveConnect(); render();
+  LIVE.ws?.close(); LIVE.ws = null; LIVE.share = true; liveConnect(); render();
 }
 function collabUndoState(e){ const s = JSON.parse(e.s); for (const b of COLLAB.log) if (b.n > e.n) Collab.apply(s, b.ops); return s; }   // undo only takes back your own edits
 function shareStatus(){
@@ -1472,7 +1475,14 @@ main.addEventListener('click', async e=>{
   if (act==='dlSheet'){ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(show.meta.title)} spot sheets</title><style>body{margin:0}${sheetCSS()}${pageCSS()}@media screen{.sheet{max-width:10.5in;margin:20px auto}}</style></head><body>${sheetsHTML()}</body></html>`;
     saveDownload((show.meta.title||'Show').replace(/[\\/:*?"<>|]+/g,'')+' spot sheets.html', html, 'text/html'); return; }
   if (act==='goto'){ selCue = cueOf(b).id; view='cues'; render(); main.querySelector(`tr.cue[data-c="${selCue}"]`)?.scrollIntoView({block:'center'}); return; }
-  if (act==='liveToggle'){ LIVE.on = !LIVE.on; if (LIVE.on) liveConnect(); else { LIVE.ws?.close(); LIVE.ws=null; LIVE.active=LIVE.pending=null; } render(); return; }
+  if (act==='liveToggle'){ LIVE.on = !LIVE.on; LIVE.active=LIVE.pending=null;
+    if (LIVE.on){ if (LIVE.ws?.readyState===1 && LIVE.host==='' && !remoteClient()) setTimeout(liveSetHost, 50); liveConnect(); } else if (!wantConn()){ LIVE.ws?.close(); LIVE.ws=null; }
+    render(); return; }
+  if (act==='shareToggle'){ LIVE.share = !LIVE.share;
+    if (LIVE.share){ liveConnect(); toast('Sharing: other computers can open this show from the address in the helper window.'); }
+    else if (!wantConn()){ LIVE.ws?.close(); LIVE.ws=null; COLLAB.base=null; COLLAB.peers=[]; COLLAB.key=''; }
+    else toast('Still shared while Follow Eos is on, because both use the helper.');
+    render(); return; }
   if (act==='liveHost'){ liveSetHost(); return; }
   if (act==='shareJoin'){ collabJoin(); return; }
   if (act==='sharePin'){ collabSetPin(); return; }
@@ -1581,7 +1591,8 @@ $('#bTheme').onclick = () => { const t = THEMES[(THEMES.indexOf(getTheme()) + 1)
 applyTheme(getTheme());
 document.addEventListener('click', e=>{ if (e.target.id==='autoUpd'){ e.preventDefault(); const off = localStorage.getItem('spotongo.autoupdate')==='off';
   localStorage.setItem('spotongo.autoupdate', off ? 'on' : 'off'); renderTop(); toast(off ? 'Auto-update on: newer versions load when this file opens online.' : 'Auto-update off: this file keeps running the version it has.'); } });
-if ((VIEWER || SERVED) && !inFrame){ LIVE.on = true; liveConnect(); }
+if (SERVED && !inFrame){ LIVE.share = true; liveConnect(); }
+if (VIEWER && !inFrame){ LIVE.on = true; liveConnect(); }
 render();
 if (DESK) DESK.onOpenFile(async f => { if (dirty && !await ask('Discard unsaved changes to this show?','Discard')) return; await loadText(f.text, f.name, deskHandle(f)); });
 if (!(SERVED && remoteClient())) try { const r = JSON.parse(localStorage.getItem('fst-recovery')||'null');
