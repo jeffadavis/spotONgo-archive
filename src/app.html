@@ -284,7 +284,7 @@ body.viewer td.num{cursor:default}
 <script>
 {
 const FORMAT_VERSION = 2;
-const APP_VERSION = '0.2.6';
+const APP_VERSION = '0.2.7';
 const EXT = '.spoton';
 const DEFAULT_ACTIONS = ['Pick Up','Fade Out','Fade Up','Fade Down','Fade in Place','Bump Up','Bump Out','Swap to','Slide to','Stay with','Iris In','Iris Out','Iris/Fade Up','Iris/Fade Dn','Iris/Fade Out','Iris/Bump Dn','Iris to Include','Iris to Both','Up & Out','Dump & Restore','Crossfade Up','Crossfade Dn','Bump Color','Roll Color','Change Color','Ballyhoo','Dip','Bump Dn','Dip Out and Up'];
 const DEFAULT_SIZES = [['Head','Face only'],['H&S','Head & shoulders'],['HB','Half body, bottom of spot at waist'],['3/4','Bottom of spot at knees'],['FB','Full body, include feet'],['Both','Include both performers']].map(([code,desc])=>({code,desc}));
@@ -394,6 +394,16 @@ function ask(msg, ok='OK', cancel='Cancel'){
     d.querySelector('p').textContent=msg; document.body.append(d); d.querySelector('.pri').focus();
     d.addEventListener('click',e=>{ const b=e.target.closest('[data-r]'); if(b||e.target===d){ d.remove(); res(b?.dataset.r==='1'); }});
     d.addEventListener('keydown',e=>{ if(e.key==='Escape'){ d.remove(); res(false);} }); });
+}
+/* text question in the page (window.prompt does nothing in the desktop app): resolves to the text, or null on Cancel */
+function askText(msg, value='', ok='OK', cancel='Cancel'){
+  return new Promise(res=>{ const d=document.createElement('div'); d.className='dlg';
+    d.innerHTML=`<form role="dialog" aria-modal="true"><p></p><input autocomplete="off" style="width:100%"><div class="btnrow" style="justify-content:flex-end"><button type="button" data-r="0">${esc(cancel)}</button><button type="submit" class="pri">${esc(ok)}</button></div></form>`;
+    d.querySelector('p').textContent=msg; const inp=d.querySelector('input'); inp.value=value; document.body.append(d); inp.focus(); inp.select();
+    const done=v=>{ d.remove(); res(v); };
+    d.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); done(inp.value); });
+    d.addEventListener('click',e=>{ if(e.target.closest('[data-r]')||e.target===d) done(null); });
+    d.addEventListener('keydown',e=>{ if(e.key==='Escape') done(null); }); });
 }
 
 /* ---------- derived tracking ---------- */
@@ -543,9 +553,9 @@ function liveStatus(){ const el = main.querySelector('#liveSt'); if (!el) return
   const sb = main.querySelector('[data-act=shareToggle]'); if (sb){ sb.hidden = SERVED || remoteClient(); sb.setAttribute('aria-pressed', LIVE.share || collabUp()); }
   const jb = main.querySelector('[data-act=shareJoin]'); if (jb){ jb.hidden = SERVED; jb.textContent = remoteClient() ? 'Host '+LIVE.server.replace(/:\d+$/,'') : 'Join host'; }
 }
-function liveSetHost(){
+async function liveSetHost(){
   if (!LIVE.ws || LIVE.ws.readyState!==1){ toast('Turn on Follow Eos first.'); return; }
-  const v = prompt('Eos console IP address (for Nomad on this computer use 127.0.0.1):', LIVE.host || ''); if (v == null) return;
+  const v = await askText('Eos console IP address (for Nomad on this computer use 127.0.0.1):', LIVE.host || '', 'Connect'); if (v == null) return;
   const h = v.trim(); if (h && !/^[\w.-]+$/.test(h)){ toast('That does not look like an IP address.'); return; }
   LIVE.ws.send(JSON.stringify({type:'config', host:h})); toast(h ? 'Connecting to '+h+'…' : 'Console cleared'); }
 function liveSend(address, args=[]){ if (LIVE.ws?.readyState===1) LIVE.ws.send(JSON.stringify({address, args})); }
@@ -699,6 +709,7 @@ function collabMessage(m){
     render(); return; }
   if (m.type==='peers'){ COLLAB.peers = m.list || []; COLLAB.pinReq = !!m.pin; liveStatus(); return; }
   if (m.type==='doc'){
+    setTimeout(liveStatus);   // Edit PIN and the share status depend on having the shared show
     if (!m.show){ COLLAB.key = ''; if (canEdit() && !remoteClient()) collabLoad(); else if (canEdit()) setTimeout(()=>{ if (!COLLAB.key) collabLoad(); }, 1500); return; }
     const sameKey = m.key && m.key===COLLAB.key, mine = m.from && m.from===COLLAB.id;
     COLLAB.base = Collab.clone(m.show); COLLAB.rev = m.rev; COLLAB.key = m.key;
@@ -727,15 +738,15 @@ function collabMessage(m){
 }
 async function collabRequestEdit(){
   if (!LIVE.ws || LIVE.ws.readyState!==1){ toast('Not connected to the host.'); return; }
-  if (COLLAB.pinReq && !COLLAB.pin){ const v = prompt('Edit PIN (ask whoever runs the host computer):', ''); if (v==null) return; COLLAB.pin = v.trim(); }
+  if (COLLAB.pinReq && !COLLAB.pin){ const v = await askText('Edit PIN (ask whoever runs the host computer):', '', 'Edit'); if (v==null) return; COLLAB.pin = v.trim(); }
   collabSend({type:'edit', want:'edit', pin: COLLAB.pin||''});
 }
-function collabSetPin(){
-  const v = prompt('Edit PIN for other computers. Leave it blank to let anyone on the show network edit:', ''); if (v==null) return;
+async function collabSetPin(){
+  const v = await askText('Edit PIN for other computers. Leave it blank to let anyone on the show network edit:', '', 'Set PIN'); if (v==null) return;
   collabSend({type:'pin', pin: v.trim()}); toast(v.trim() ? 'Edit PIN set. Other computers need it to edit.' : 'PIN cleared. Any computer on the network can edit.');
 }
-function collabJoin(){
-  const v = prompt('Host address to join (the computer running the helper), for example 192.168.1.20. Leave blank to use this computer:', LIVE.server && remoteClient() ? LIVE.server : ''); if (v==null) return;
+async function collabJoin(){
+  const v = await askText('Host address to join (the computer running the helper), for example 192.168.1.20. Leave blank to use this computer:', LIVE.server && remoteClient() ? LIVE.server : '', 'Join'); if (v==null) return;
   let h = v.trim().replace(/^\w+:\/\//,'').replace(/\/.*$/,''); if (h && !/^[\w.\-\[\]:]+$/.test(h)){ toast('That does not look like an address.'); return; }
   if (h && !/:\d+$/.test(h)) h += ':'+LIVE.port;
   LIVE.server = h; try { h ? localStorage.setItem('spotongo.host', h) : localStorage.removeItem('spotongo.host'); } catch {}
