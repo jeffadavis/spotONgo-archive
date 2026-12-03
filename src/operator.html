@@ -87,6 +87,13 @@ main{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;min-height:
 .grid4 i{display:block;font-style:normal;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 .grid4 b{display:block;font-size:clamp(20px,3.4vw,36px);font-weight:600;overflow-wrap:anywhere;line-height:1.1}
 .grid4 .trk b{color:var(--mute);font-style:italic;font-weight:500}
+:root[data-theme=light]{--bg:#f4f4f2;--card:#ffffff;--line:#d4d6da;--ink:#16171a;--mute:#5f636b;--sb:#e09a00;--red:#d63031;color-scheme:light}
+:root[data-theme=light] .grid4 div{background:#f7f7f8}
+:root[data-theme=light] .st.ok,:root[data-theme=light] .strip .up,:root[data-theme=light] .state.on{color:#137a3f}
+:root[data-theme=light] .st.warn,:root[data-theme=light] .note{color:#9a5b00}
+:root[data-theme=light] .st.bad{color:#b3261e}
+:root[data-theme=light] .sw{border-color:#0003}
+#theme{min-height:40px;padding:6px 10px;font-size:14px;display:inline-flex;align-items:center;gap:6px;color:var(--mute)}
 .loc{font-size:clamp(18px,2.8vw,28px)}
 .note{font-size:clamp(16px,2.2vw,22px);color:#ffd27a}
 .after{grid-column:1/-1;display:none}
@@ -123,6 +130,7 @@ footer .man{flex:none;color:var(--sb);font-size:14px}
   <div class="sp"></div>
   <span class="src" id="src"></span>
   <label class="openb"><input type="file" id="file" accept=".spoton,.json,.spotshow,application/json" hidden>Open show file</label>
+  <button id="theme" type="button"></button>
   <span class="st" id="st">Connecting…</span>
 </header>
 <main id="main"><div class="empty">Waiting for the cue sheet.<br><br>Either tap <b>Open show file</b> above, or open the show in Followspot Tracking on the computer running the bridge and press Follow Eos.</div></main>
@@ -135,6 +143,14 @@ footer .man{flex:none;color:var(--sb);font-size:14px}
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
+// booth-dark by default; a light option for daylight rehearsals. Saved on this device.
+const THEME_ICON = {dark:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z" fill="currentColor"/></svg>',
+  light:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 .8v2M8 13.2v2M.8 8h2M13.2 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M2.9 13.1l1.4-1.4M11.7 4.3l1.4-1.4"/></g></svg>'};
+function applyTheme(t){ if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+  const b = $('#theme'); b.innerHTML = THEME_ICON[t] + (t === 'light' ? 'Light' : 'Dark'); b.setAttribute('aria-label', `Appearance: ${t}. Tap to switch.`); }
+let THEME = 'dark'; try { if (localStorage.getItem('op.theme') === 'light') THEME = 'light'; } catch {}
+applyTheme(THEME);
+$('#theme').onclick = () => { THEME = THEME === 'light' ? 'dark' : 'light'; try { localStorage.setItem('op.theme', THEME); } catch {} applyTheme(THEME); };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ICON = {
   up:'<path d="M9 2l7 9h-4v5H6v-5H2z" fill="#2ecc71"/>',
