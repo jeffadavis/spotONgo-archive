@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>spotONgo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23bcd9ff'/%3E%3Cstop offset='.45' stop-color='%232f86ff'/%3E%3Cstop offset='1' stop-color='%230a5ce0'/%3E%3C/linearGradient%3E%3CclipPath id='c'%3E%3Cpath d='M41 4H59L92 84A42 12 0 0 1 8 84Z'/%3E%3C/clipPath%3E%3CclipPath id='f'%3E%3Crect width='100' height='82'/%3E%3C/clipPath%3E%3C/defs%3E%3Cpath d='M41 4H59L92 84A42 12 0 0 1 8 84Z' fill='url(%23g)'/%3E%3Cg clip-path='url(%23c)'%3E%3Cg clip-path='url(%23f)' fill='%231a1d23'%3E%3Ccircle cx='50' cy='45' r='12.5'/%3E%3Cpath d='M25 104C25 73 36 63 50 63S75 73 75 104Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <style>
 /* VOICE: a working booth tool, calm and dense, like a well-kept tracking sheet.
    IDEA: the paper followspot cue sheet, made live: rows of cues, a column per spot.
@@ -248,7 +249,7 @@ body.viewer td.num{cursor:default}
 <body>
 <div class="app" id="app">
  <header class="top">
-  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 9l9-4v16l-9-4z" fill="currentColor"/><path d="M13 7l11-5v22l-11-5z" fill="#0a6cff" opacity=".85"/></svg><span class="bn">spot<b>ON</b><i>go</i></span></div>
+  <div class="brand"><svg width="30" height="30" viewBox="6 0 94 98" aria-hidden="true"><defs><linearGradient id="brandBeam" x1="1" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#bcd9ff"/><stop offset=".5" stop-color="#2f86ff" stop-opacity=".75"/><stop offset="1" stop-color="#2f86ff" stop-opacity=".3"/></linearGradient><linearGradient id="brandPool" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f86ff"/><stop offset="1" stop-color="#0a5ce0"/></linearGradient><clipPath id="brandClip"><rect width="100" height="88"/></clipPath></defs><path d="M90 4L97 11L82 86L14 86Z" fill="url(#brandBeam)"/><ellipse cx="48" cy="86" rx="35" ry="9" fill="url(#brandPool)"/><g clip-path="url(#brandClip)"><circle cx="48" cy="48" r="12.5" fill="var(--mute)"/><path d="M23 104C23 74 37 64 48 64S73 74 73 104Z" fill="var(--mute)"/></g></svg><span class="bn">spot<b>ON</b><i>go</i></span></div>
   <div class="fname" id="fname"></div>
   <div class="sp"></div>
   <button id="bTheme" class="ghost"></button>
@@ -283,7 +284,7 @@ body.viewer td.num{cursor:default}
 <script>
 {
 const FORMAT_VERSION = 2;
-const APP_VERSION = '0.2.3';
+const APP_VERSION = '0.2.4';
 const EXT = '.spoton';
 const DEFAULT_ACTIONS = ['Pick Up','Fade Out','Fade Up','Fade Down','Fade in Place','Bump Up','Bump Out','Swap to','Slide to','Stay with','Iris In','Iris Out','Iris/Fade Up','Iris/Fade Dn','Iris/Fade Out','Iris/Bump Dn','Iris to Include','Iris to Both','Up & Out','Dump & Restore','Crossfade Up','Crossfade Dn','Bump Color','Roll Color','Change Color','Ballyhoo','Dip','Bump Dn','Dip Out and Up'];
 const DEFAULT_SIZES = [['Head','Face only'],['H&S','Head & shoulders'],['HB','Half body, bottom of spot at waist'],['3/4','Bottom of spot at knees'],['FB','Full body, include feet'],['Both','Include both performers']].map(([code,desc])=>({code,desc}));

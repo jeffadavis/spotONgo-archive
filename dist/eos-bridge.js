@@ -23,7 +23,7 @@ let EOS_HOST = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 
 let EOS_PORT = +opt('port', saved.port || 3037);
 const saveSettings = () => { try { fs.writeFileSync(SETTINGS, JSON.stringify({host: EOS_HOST, port: EOS_PORT})); } catch (e) { log('Could not save settings:', e.message); } };
 const OPEN_APP = args.includes('--open');
-const BRIDGE_VERSION = '0.2.3';
+const BRIDGE_VERSION = '0.2.4';
 const UPDATE_URL = process.env.SPOTONGO_UPDATE_URL || 'https://raw.githubusercontent.com/jeffadavis/spotONgo/main/version.json';
 const APP_FILES = ['spotONgo.html', 'Followspot Tracking.html', 'index.html'].map(n => path.join(__dirname, n));
 const WS_PORT = +opt('ws', 8742), LOCAL_ONLY = args.includes('--local');
