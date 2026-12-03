@@ -21,9 +21,10 @@ const SETTINGS = path.join(os.homedir(), '.followspot-eos-bridge.json');
 const saved = (() => { try { return JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) { return {}; } })();
 let EOS_HOST = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')))[0] || saved.host || '';
 let EOS_PORT = +opt('port', saved.port || 3037);
-const saveSettings = () => { try { fs.writeFileSync(SETTINGS, JSON.stringify({host: EOS_HOST, port: EOS_PORT})); } catch (e) { log('Could not save settings:', e.message); } };
+let EDIT_PIN = String(saved.pin || '');   // blank: anyone on the network can edit from another computer
+const saveSettings = () => { try { fs.writeFileSync(SETTINGS, JSON.stringify({host: EOS_HOST, port: EOS_PORT, pin: EDIT_PIN})); } catch (e) { log('Could not save settings:', e.message); } };
 const OPEN_APP = args.includes('--open');
-const BRIDGE_VERSION = '0.2.4';
+const BRIDGE_VERSION = '0.2.5';
 const UPDATE_URL = process.env.SPOTONGO_UPDATE_URL || 'https://raw.githubusercontent.com/jeffadavis/spotONgo/main/version.json';
 const APP_FILES = ['spotONgo.html', 'Followspot Tracking.html', 'index.html'].map(n => path.join(__dirname, n));
 const WS_PORT = +opt('ws', 8742), LOCAL_ONLY = args.includes('--local');
@@ -79,18 +80,133 @@ function wsSend(sock, text){ const p = Buffer.from(text, 'utf8'); let h;
   try { sock.write(Buffer.concat([h, p])); } catch (e) {} }
 const broadcast = obj => { const t = JSON.stringify(obj); for (const c of clients) wsSend(c, t); };
 const isLocal = sock => /^(127\.|::1$|::ffff:127\.)/.test(sock.remoteAddress || '');
+
+/* ---------- shared editing ----------
+   The helper holds the master copy of the show. Every editing app (this computer's app, plus other computers that open
+   http://<this computer>:8742/app) sends its changes here as field-level ops. The helper applies them in the order they
+   arrive and passes them to everyone else, so all copies end up identical. Two edits to the same field: the later one wins.
+   Edits to different fields of the same cue both survive. Other computers start as viewers; editing needs the edit PIN
+   when one is set (set it from the app on this computer). */
+/* collab-core: field-level diff and apply for shared editing. The same block is pasted into src/app.html and
+   src/eos-bridge.src.js (tests/collab.test.js checks that all three match). Keep it Node 6 compatible:
+   no object spread, no optional chaining. Ops:
+     {p:path, v:value}  set a value            {p:path, d:1}  delete a key        {p:path, mk:1}  make sure an object exists
+     {p:path, ins:item, after:id|null}          {p:path, del:id}                   {p:path, ord:[ids]}   (lists of items with ids)
+   A path holds object keys and {id:'...'} steps into lists of items with ids, e.g. ['cues', {id:'k3'}, 'cells', 'sp1', 'action']. */
+var Collab = (function(){
+  var BAD = {'__proto__':1, 'constructor':1, 'prototype':1};
+  function isObj(x){ return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function isIdList(x){ return Array.isArray(x) && x.every(function(e){ return isObj(e) && typeof e.id === 'string'; }); }
+  function clone(x){ return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function same(a, b){ return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function index(list){ var m = Object.create(null); list.forEach(function(e){ m[e.id] = e; }); return m; }
+  function diff(a, b, path, out){
+    path = path || []; out = out || [];
+    var keys = Object.keys(a).concat(Object.keys(b).filter(function(k){ return !Object.prototype.hasOwnProperty.call(a, k); }));
+    keys.forEach(function(k){
+      var p = path.concat([k]), av = a[k], bv = b[k];
+      if (bv === undefined){ if (av !== undefined) out.push({p: p, d: 1}); return; }
+      if (av === undefined && isObj(bv)){ out.push({p: p, mk: 1}); diff({}, bv, p, out); return; }
+      if (isObj(av) && isObj(bv)){ diff(av, bv, p, out); return; }
+      if (isIdList(av) && isIdList(bv) && (av.length || bv.length)){ diffList(av, bv, p, out); return; }
+      if (!same(av, bv)) out.push({p: p, v: clone(bv)});
+    });
+    return out;
+  }
+  function diffList(a, b, p, out){
+    var ai = index(a), bi = index(b);
+    a.forEach(function(e){ if (!bi[e.id]) out.push({p: p, del: e.id}); });
+    var sim = a.filter(function(e){ return bi[e.id]; }).map(function(e){ return e.id; });
+    b.forEach(function(e, i){ if (ai[e.id]) return; var after = i ? b[i - 1].id : null;
+      out.push({p: p, ins: clone(e), after: after}); sim.splice(after === null ? 0 : sim.indexOf(after) + 1, 0, e.id); });
+    var want = b.map(function(e){ return e.id; });
+    if (sim.join('\n') !== want.join('\n')) out.push({p: p, ord: want});
+    b.forEach(function(e){ if (ai[e.id]) diff(ai[e.id], e, p.concat([{id: e.id}]), out); });
+  }
+  function find(list, id){ for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i]; return null; }
+  function walk(doc, p, n, create){
+    var cur = doc;
+    for (var i = 0; i < n; i++){ var k = p[i];
+      if (isObj(k)){ if (!Array.isArray(cur)) return null; cur = find(cur, String(k.id)); if (!cur) return null; continue; }
+      if (typeof k !== 'string' || BAD[k] || !isObj(cur)) return null;
+      if (cur[k] === undefined || cur[k] === null){ if (!create) return null; cur[k] = {}; }
+      cur = cur[k];
+    }
+    return cur;
+  }
+  function apply(doc, ops){
+    (ops || []).forEach(function(o){
+      if (!o || !Array.isArray(o.p) || !o.p.length) return;
+      if (o.ins !== undefined || o.del !== undefined || o.ord !== undefined){
+        var list = walk(doc, o.p, o.p.length, false); if (!Array.isArray(list)) return;
+        if (o.del !== undefined){ for (var i = list.length - 1; i >= 0; i--) if (list[i] && list[i].id === o.del) list.splice(i, 1); }
+        else if (o.ins !== undefined){ if (!isObj(o.ins) || typeof o.ins.id !== 'string' || find(list, o.ins.id)) return;
+          var at = 0; if (o.after !== null && o.after !== undefined){ var prev = find(list, o.after); at = prev ? list.indexOf(prev) + 1 : list.length; }
+          list.splice(at, 0, clone(o.ins)); }
+        else if (Array.isArray(o.ord)){ var pos = Object.create(null); o.ord.forEach(function(id, j){ pos[id] = j; });
+          var lead = [], groups = [], cur = lead;
+          list.forEach(function(e){ if (e && pos[e.id] !== undefined){ cur = [e]; groups.push(cur); } else cur.push(e); });
+          groups.sort(function(x, y){ return pos[x[0].id] - pos[y[0].id]; });
+          var res = lead; groups.forEach(function(g){ res = res.concat(g); });
+          list.length = 0; res.forEach(function(e){ list.push(e); }); }
+        return;
+      }
+      var last = o.p[o.p.length - 1]; if (typeof last !== 'string' || BAD[last]) return;
+      var box = walk(doc, o.p, o.p.length - 1, true); if (!isObj(box)) return;
+      if (o.d) delete box[last];
+      else if (o.mk){ if (!isObj(box[last])) box[last] = {}; }
+      else if (o.v !== undefined) box[last] = clone(o.v);
+    });
+    return doc;
+  }
+  return {diff: function(a, b){ return diff(a, b); }, apply: apply, clone: clone};
+})();
+/* collab-core end */
+
+const meta = new Map();   // socket -> {id, local, role: 'host' | 'editor' | 'viewer', collab}
+let shared = null, sharedRev = 0, sharedKey = '', sharedName = '';
+const sendTo = (sock, obj) => wsSend(sock, JSON.stringify(obj));
+const broadcastCollab = obj => { const t = JSON.stringify(obj); for (const c of clients){ const m = meta.get(c); if (m && m.collab) wsSend(c, t); } };
+const canEdit = m => m && (m.role === 'host' || m.role === 'editor');
+const peerList = () => { const out = []; for (const c of clients){ const m = meta.get(c); if (m && m.collab) out.push({id: m.id, role: m.role, ip: m.ip}); } return out; };
+const sendPeers = () => broadcastCollab({type: 'peers', list: peerList(), pin: !!EDIT_PIN});
+function setRole(sock, m, want, pin){
+  const before = m.role;
+  m.role = m.local ? 'host' : want === 'edit' && (!EDIT_PIN || String(pin || '') === EDIT_PIN) ? 'editor' : 'viewer';
+  const denied = want === 'edit' && m.role === 'viewer' ? (pin ? 'wrong-pin' : 'need-pin') : undefined;
+  sendTo(sock, {type: 'welcome', id: m.id, role: m.role, pin: !!EDIT_PIN, denied: denied});
+  if (before !== m.role && m.role === 'editor') log(`Editing turned on for ${m.ip}`);
+}
+function collabMessage(sock, m, msg){
+  if (msg.type === 'hello'){ const first = !m.collab; m.collab = true; setRole(sock, m, msg.want, msg.pin);
+    if (first) sendTo(sock, {type: 'doc', rev: sharedRev, key: sharedKey, name: sharedName, show: shared});
+    sendPeers(); return true; }
+  if (msg.type === 'edit'){ setRole(sock, m, msg.want || 'edit', msg.pin); sendPeers(); return true; }
+  if (msg.type === 'load'){ if (!canEdit(m) || !msg.show || typeof msg.show !== 'object' || !Array.isArray(msg.show.cues)) return true;
+    shared = msg.show; sharedRev++; sharedKey = crypto.randomBytes(6).toString('hex'); sharedName = String(msg.name || '');
+    log(`Shared show ${m.local ? 'opened on this computer' : 'replaced from ' + m.ip}: ${(shared.meta && shared.meta.title) || 'Untitled'}`);
+    broadcastCollab({type: 'doc', rev: sharedRev, key: sharedKey, name: sharedName, show: shared, from: m.id}); return true; }
+  if (msg.type === 'ops'){ if (!canEdit(m) || !shared || !Array.isArray(msg.ops)) return true;
+    try { Collab.apply(shared, msg.ops); } catch (e) { log('Could not apply an edit:', e.message); return true; }
+    sharedRev++; broadcastCollab({type: 'ops', rev: sharedRev, key: sharedKey, from: m.id, seq: msg.seq, ops: msg.ops}); return true; }
+  if (msg.type === 'pin'){ if (!m.local) return true; EDIT_PIN = String(msg.pin || '').trim(); saveSettings();
+    log(EDIT_PIN ? 'Edit PIN set. Other computers need it to edit.' : 'Edit PIN cleared. Any computer on the network can edit.');
+    for (const c of clients){ const cm = meta.get(c); if (cm && cm.collab && cm.role === 'editor' && EDIT_PIN) setRole(c, cm, 'view'); } sendPeers(); return true; }
+  return false;
+}
 let lastShow = null, lastActive = null, lastPending = null;   // replayed to screens that join late
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/(op|operator)?(\.html)?(\?.*)?$/.test(req.url)){ res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); res.end(OP_HTML); return; }
   if (req.method === 'GET' && /^\/(app|viewer)(\.html)?\/?(\?.*)?$/.test(req.url)){ const f = APP_FILES.find(x => fs.existsSync(x));
-    if (!f || !isLocal(req.socket)){ res.writeHead(404, {'content-type': 'text/plain'}); res.end(f ? 'The editing app only opens on the computer running the bridge.\n' : 'Put "spotONgo.html" in the same folder as eos-bridge.js.\n'); return; }
+    if (!f || (LOCAL_ONLY && !isLocal(req.socket))){ res.writeHead(404, {'content-type': 'text/plain'}); res.end(f ? 'The editing app only opens on the computer running the bridge.\n' : 'Put "spotONgo.html" in the same folder as eos-bridge.js.\n'); return; }
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); fs.createReadStream(f).pipe(res); return; }
   res.writeHead(404, {'content-type': 'text/plain'}); res.end('Not found\n'); });
 server.on('upgrade', (req, sock) => {
   const key = req.headers['sec-websocket-key']; if (!key){ sock.destroy(); return; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  const local = isLocal(sock); clients.add(sock); log(local ? 'App connected' : `Operator screen connected (${sock.remoteAddress.replace('::ffff:', '')})`);
+  const local = isLocal(sock), ip = String(sock.remoteAddress || '').replace('::ffff:', ''); clients.add(sock); log(local ? 'App connected' : `Screen connected (${ip})`);
+  const me = {id: crypto.randomBytes(4).toString('hex'), local: local, ip: local ? 'this computer' : ip, role: local ? 'host' : 'viewer', collab: false}; meta.set(sock, me);
   wsSend(sock, JSON.stringify({type: 'status', eos: eosUp, host: EOS_HOST, port: EOS_PORT}));
   for (const m of [lastShow, lastActive, lastPending]) if (m) wsSend(sock, m);
   let buf = Buffer.alloc(0);
@@ -101,12 +217,15 @@ server.on('upgrade', (req, sock) => {
       let payload = buf.slice(o + (masked ? 4 : 0), need); if (masked){ const m = buf.slice(o, o + 4); payload = Buffer.from(payload.map((x, i) => x ^ m[i % 4])); }
       buf = buf.slice(need);
       if (op === 8){ sock.end(); return; } if (op === 9){ sock.write(Buffer.from([0x8A, 0])); continue; }
-      if (op === 1 && local){ try { const msg = JSON.parse(payload.toString('utf8'));   // only the app on this computer may send
+      if (op === 1){ try { const msg = JSON.parse(payload.toString('utf8'));
+        if (collabMessage(sock, me, msg)) continue;
+        if (msg.type === 'show' && canEdit(me)){ lastShow = JSON.stringify({type: 'show', data: msg.data}); for (const c of clients) if (c !== sock) wsSend(c, lastShow); continue; }
+        if (!local) continue;   // only the app on this computer may change the console or send to Eos
         if (msg.type === 'show'){ lastShow = JSON.stringify({type: 'show', data: msg.data}); for (const c of clients) if (c !== sock) wsSend(c, lastShow); }
         else if (msg.type === 'config'){ const h = String(msg.host || '').trim(), pt = +msg.port || 3037;
           if (h !== EOS_HOST || pt !== EOS_PORT){ EOS_HOST = h; EOS_PORT = pt; saveSettings(); log(h ? `Console set to ${h}:${pt}` : 'Console cleared'); connectEos(); } }
         else if (msg.address) sendEos(msg.address, msg.args || []); } catch (e) {} } } });
-  const bye = () => { if (clients.delete(sock)) log(local ? 'App disconnected' : 'Operator screen disconnected'); };
+  const bye = () => { if (clients.delete(sock)){ const m = meta.get(sock); meta.delete(sock); log(local ? 'App disconnected' : 'Screen disconnected'); if (m && m.collab) sendPeers(); } };
   sock.on('close', bye); sock.on('error', bye);
 });
 function listenServer(){
@@ -119,6 +238,7 @@ server.listen(WS_PORT, LOCAL_ONLY ? '127.0.0.1' : '0.0.0.0', () => {
   const ips = [].concat.apply([], Object.keys(os.networkInterfaces()).map(k => os.networkInterfaces()[k])).filter(n => n && n.family === 'IPv4' && !n.internal).map(n => n.address);
   log('Operator screens: open one of these on a phone or iPad on the same network:');
   for (const ip of ips) console.log(`      http://${ip}:${WS_PORT}/`);
+  if (hasApp){ log('Cue sheet on other computers (view, or edit with the PIN if one is set):'); for (const ip of ips) console.log(`      http://${ip}:${WS_PORT}/app`); }
   if (!ips.length) console.log('      (no network found yet)');
 });}
 

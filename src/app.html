@@ -284,7 +284,7 @@ body.viewer td.num{cursor:default}
 <script>
 {
 const FORMAT_VERSION = 2;
-const APP_VERSION = '0.2.4';
+const APP_VERSION = '0.2.5';
 const EXT = '.spoton';
 const DEFAULT_ACTIONS = ['Pick Up','Fade Out','Fade Up','Fade Down','Fade in Place','Bump Up','Bump Out','Swap to','Slide to','Stay with','Iris In','Iris Out','Iris/Fade Up','Iris/Fade Dn','Iris/Fade Out','Iris/Bump Dn','Iris to Include','Iris to Both','Up & Out','Dump & Restore','Crossfade Up','Crossfade Dn','Bump Color','Roll Color','Change Color','Ballyhoo','Dip','Bump Dn','Dip Out and Up'];
 const DEFAULT_SIZES = [['Head','Face only'],['H&S','Head & shoulders'],['HB','Half body, bottom of spot at waist'],['3/4','Bottom of spot at knees'],['FB','Full body, include feet'],['Both','Include both performers']].map(([code,desc])=>({code,desc}));
@@ -1434,10 +1434,18 @@ main.addEventListener('change', e=>{
     return;
   }
   if (pending && pending.s !== snap()){ undo.push(pending); redo=[]; pending = mark(); renderTop(); }
-  if ((ds.colf || ds.fr!==undefined) && view==='setup'){ render(); return; }
+  if ((ds.colf || ds.fr!==undefined) && view==='setup'){ renderSoon(); return; }
   if (ds.q==='scene' || ds.q==='rehNote' || ds.q==='callerNote' || ds.q==='lq' || ds.q==='label' || ds.p==='name' || ds.fr!==undefined || ds.p==='operator' || ds.p==='location' || ds.lst==='actions'){
-    if (view==='cues') { render(); } }
+    if (view==='cues') { renderSoon(); } }
 });
+/* Leaving a field by pressing a button (the + bubble, insert, etc.) used to re-render the sheet between mouse down and
+   mouse up, so the button was replaced and the click was lost. While a button is held, wait until after its click. */
+let btnDown = false, renderLater = false;
+function renderSoon(){ if (btnDown) renderLater = true; else render(); }
+function afterPress(){ btnDown = false; if (renderLater){ renderLater = false; render(); } }
+document.addEventListener('mousedown', e=>{ btnDown = !!e.target.closest?.('button,[data-act]'); }, true);
+document.addEventListener('click', ()=>setTimeout(afterPress), true);
+document.addEventListener('mouseup', ()=>setTimeout(afterPress, 250), true);
 main.addEventListener('keydown', e=>{
   const t = e.target;
   if (/^Arrow(Up|Down|Left|Right)$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && gridNav(e, t)) return;
