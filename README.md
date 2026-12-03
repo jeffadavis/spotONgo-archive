@@ -79,8 +79,9 @@ version they already have. Updates never modify show files.
 
 1. Run `python3 build.py` so `dist/` is current.
 2. Bump `version` in `desktop/package.json`, commit and push.
-3. Push a tag `desktop-v<version>` (for example `desktop-v1.0.1`). GitHub Actions builds the Mac,
-   older Mac and Windows downloads and publishes the release. Installed desktop apps then offer it.
+3. On GitHub, go to Releases > Draft a new release, create the tag `desktop-v<version>` (for example
+   `desktop-v1.0.1`) on `main`, and Publish. GitHub Actions builds the Mac, older Mac and Windows
+   downloads and attaches them to the release in about 15 minutes. Installed desktop apps then offer it.
 
 Only changes to the desktop wrapper (`desktop/`) need a desktop release. App changes reach desktop
 installs through the normal release steps above. To try it locally: `cd desktop && npm install && npm start`.

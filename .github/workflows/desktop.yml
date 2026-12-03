@@ -1,10 +1,11 @@
 # Builds the spotONgo desktop app for Mac and Windows.
-# Push a tag like desktop-v1.0.0 (matching "version" in desktop/package.json) to publish a release;
-# run it by hand from the Actions tab to just build and download the files.
+# To publish: on GitHub, Releases > Draft a new release, create the tag desktop-v1.0.0 (matching "version"
+# in desktop/package.json) on main, and Publish. This workflow then builds the downloads and attaches them.
+# Run it by hand from the Actions tab to just build and download the files.
 name: Desktop app
 on:
-  push:
-    tags: ['desktop-v*']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,18 +45,22 @@ jobs:
             desktop/out/*.exe
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'desktop-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: files
           merge-multiple: true
-      - name: Publish release
+      - name: Attach downloads to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          BODY: ${{ github.event.release.body }}
         run: |
-          v="${GITHUB_REF_NAME#desktop-v}"
+          v="${TAG#desktop-v}"
+          gh release upload "$TAG" files/* --clobber --repo "$GITHUB_REPOSITORY"
+          if [ -z "$BODY" ]; then
           cat > notes.md <<NOTES
           | Download | For |
           | --- | --- |
@@ -66,4 +71,5 @@ jobs:
           The show editor inside updates itself each time the app opens online, like the browser version.
           Show files (.spoton) are the same in the desktop app and the browser.
           NOTES
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "spotONgo desktop $v" --notes-file notes.md
+          gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          fi
