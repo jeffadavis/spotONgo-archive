@@ -24,7 +24,7 @@ let EOS_PORT = +opt('port', saved.port || 3037);
 let EDIT_PIN = String(saved.pin || '');   // blank: anyone on the network can edit from another computer
 const saveSettings = () => { try { fs.writeFileSync(SETTINGS, JSON.stringify({host: EOS_HOST, port: EOS_PORT, pin: EDIT_PIN})); } catch (e) { log('Could not save settings:', e.message); } };
 const OPEN_APP = args.includes('--open');
-const BRIDGE_VERSION = '0.2.8';
+const BRIDGE_VERSION = '0.3.0';
 const UPDATE_URL = process.env.SPOTONGO_UPDATE_URL || 'https://raw.githubusercontent.com/jeffadavis/spotONgo/main/version.json';
 // next to this file; in the desktop app, also its resources folder (an updated helper runs from the settings folder)
 const APP_DIRS = [__dirname, process.resourcesPath, path.join(path.dirname(process.execPath), '..', 'Resources'), path.join(path.dirname(process.execPath), 'resources')].filter(Boolean);

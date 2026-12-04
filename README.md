@@ -46,6 +46,8 @@ Get it from [Releases](https://github.com/jeffadavis/spotONgo/releases/latest):
 ## Features
 
 - Cue sheet with tracking for character, color, size and intensity per spot
+- Command line for fast cue entry with Eos keyboard habits (`A 75 I 3 W nell L DSR`). Press `~` to turn it on,
+  `?` for the keys. Leave the action off and it is worked out from what changed (pick up, fade out, bump, swap, iris)
 - Eos import from ASCII (USITT) or CSV exports, with palette names and color swatches
 - Clean and Classic print layouts on letter paper (portrait per spot, landscape master)
 - Live Eos follow over OSC (TCP, SLIP) with cue highlight and cue/label pull

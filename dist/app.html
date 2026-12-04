@@ -34,7 +34,7 @@ input,select,textarea{background:var(--field);border:1px solid var(--line);borde
 textarea{resize:vertical;min-height:60px;width:100%}
 label.f{display:grid;gap:3px;font-size:13px;color:var(--mute)}
 label.f input,label.f select,label.f textarea{color:var(--ink)}
-.app{display:grid;grid-template-rows:auto auto 1fr auto;height:100%}
+.app{display:grid;grid-template-rows:auto auto 1fr auto auto;height:100%}
 header.top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .brand{font:700 20px/1 "Gill Sans","Gill Sans MT","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .brand svg{flex:none}
@@ -154,6 +154,36 @@ table.list{border-collapse:collapse;width:100%;background:var(--panel);border:1p
 .empty{padding:40px;text-align:center;color:var(--mute)}
 @media(max-width:900px){.cueview{grid-template-columns:minmax(0,1fr)}aside.detail{display:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* command line (Eos-style keyboard entry) */
+.cmdbar{position:relative;background:var(--panel);border-top:2px solid var(--acc);padding:7px 12px}
+.cmdbar[hidden]{display:none}
+.cmdbar.off{border-top:1px solid var(--line);padding:5px 14px;cursor:pointer}
+.cmdbar.off>:not(.cmdoff){display:none!important}
+.cmdoff{display:none;font-size:13px;color:var(--mute)}.cmdbar.off .cmdoff{display:block}.cmdbar.off:hover .cmdoff{color:var(--ink)}
+.cmdrow{display:flex;align-items:center;gap:8px}
+.cmdp{font:700 14px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--acc);white-space:nowrap}
+#cl{flex:1;font:600 18px/1.2 ui-monospace,"SF Mono",Menlo,Consolas,monospace;padding:7px 10px}
+#cl.bad{border-color:#d63031}
+.cmdpv{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;min-height:22px;font-size:12.5px;align-items:center}
+.cmdpv .cc{border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--field);white-space:nowrap}
+.cmdpv .cc b{color:var(--mute);font-weight:600;margin-right:4px}
+.cmdpv .cc.a{border-color:var(--acc);color:var(--acc);font-weight:600}
+.cmdpv .e{color:#d63031;font-weight:600}.cmdpv .h{color:var(--mute);margin-right:4px}
+.cmdsugg{position:absolute;left:12px;bottom:100%;margin-bottom:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);min-width:220px;max-width:420px;overflow:hidden;z-index:10}
+.cmdsugg[hidden]{display:none}
+.cmdsugg div{padding:6px 12px;font-size:14px;cursor:pointer;display:flex;gap:10px;justify-content:space-between}
+.cmdsugg div.on{background:var(--accSoft)}.cmdsugg small{color:var(--mute)}
+kbd{font:600 11.5px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:var(--field)}
+body.cmdon td.cell.on{outline:2px solid var(--acc);outline-offset:-2px}
+body.cmdon td.cell.tgt{outline:2px dashed var(--acc);outline-offset:-3px}
+body.cmdon .grid input{cursor:default}
+.grid input.pend{border-color:var(--acc)!important;background:var(--accSoft)!important;font-weight:600}
+.blk .act.auto::after{content:"auto";font:600 10px/1 "Gill Sans","Gill Sans MT","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif;color:var(--acc);border:1px solid currentColor;border-radius:3px;padding:1px 3px;margin-right:4px;opacity:.8}
+.spn{display:none;place-items:center;min-width:20px;height:20px;border-radius:5px;background:var(--ink);color:var(--panel);font:700 12px/1 "Gill Sans","Gill Sans MT","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif;margin-right:6px;vertical-align:2px}
+body.cmdon .spn{display:inline-grid}
+.keysdlg{max-width:640px!important;max-height:88vh;overflow:auto}.keysdlg h2{margin:0;font:700 22px/1.1 "Gill Sans","Gill Sans MT","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif}.keysdlg h3{margin:4px 0 0}
+.keysdlg td:first-child{white-space:nowrap}.keysdlg code{font:600 13px ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+body.viewer .cmdbar{display:none}
 /* ===== Sheet (screen preview and print) ===== */
 .brand .bn b{color:var(--acc);font-weight:800}
 .brand .bn i{font-style:italic;font-weight:600;margin-left:.5px}
@@ -273,6 +303,12 @@ body.viewer td.num{cursor:default}
   </nav>
  </div>
  <main id="main"></main>
+ <div class="cmdbar off" id="cmd" hidden>
+  <div class="cmdsugg" id="cmdSugg" hidden></div>
+  <div class="cmdrow"><span class="cmdp" id="cmdP"></span><input id="cl" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Command line" placeholder="A 7 I 2 W nell L DSR"><button class="ghost" data-cmd="keys" title="Command line keys (?)">Keys</button><button class="ghost" data-cmd="off" title="Turn the command line off (~)">Off <kbd>~</kbd></button></div>
+  <div class="cmdpv" id="cmdPv"></div>
+  <div class="cmdoff">Type cues like Eos: press <kbd>~</kbd> or click here for the command line (<kbd>A</kbd> level, <kbd>I</kbd> time, <kbd>W</kbd> who, <kbd>L</kbd> location).</div>
+ </div>
  <footer class="st" id="status"></footer>
 </div>
 <div id="printOut"></div>
@@ -284,7 +320,7 @@ body.viewer td.num{cursor:default}
 <script>
 {
 const FORMAT_VERSION = 2;
-const APP_VERSION = '0.2.8';
+const APP_VERSION = '0.3.0';
 const EXT = '.spoton';
 const DEFAULT_ACTIONS = ['Pick Up','Fade Out','Fade Up','Fade Down','Fade in Place','Bump Up','Bump Out','Swap to','Slide to','Stay with','Iris In','Iris Out','Iris/Fade Up','Iris/Fade Dn','Iris/Fade Out','Iris/Bump Dn','Iris to Include','Iris to Both','Up & Out','Dump & Restore','Crossfade Up','Crossfade Dn','Bump Color','Roll Color','Change Color','Ballyhoo','Dip','Bump Dn','Dip Out and Up'];
 const DEFAULT_SIZES = [['Head','Face only'],['H&S','Head & shoulders'],['HB','Half body, bottom of spot at waist'],['3/4','Bottom of spot at knees'],['FB','Full body, include feet'],['Both','Include both performers']].map(([code,desc])=>({code,desc}));
@@ -468,6 +504,7 @@ function renderNow(){
   if (view==='cues'){ const g=m.querySelector('.gridwrap'); if(keep!=null){ g.scrollTop=keep; g.scrollLeft=keepX; } refreshDerived(); if (LIVE.on){ const f=LIVE.follow; LIVE.follow=false; liveMark(); LIVE.follow=f; } else liveStatus(); }
   else if (keepV!=null && m.querySelector('.view')) m.querySelector('.view').scrollTop = keepV;
   if (view==='print'){ $('#printOut').innerHTML = sheetsHTML(); $('#pgsz').textContent = pageCSS(); }
+  cmdSync();
 }
 
 const visSpots = () => show.spots.filter(p=>!hidden.has(p.id));
@@ -490,7 +527,7 @@ function cueView(){
       <td class="lq stk"><input data-q="lq" value="${esc(q.lq)}" aria-label="LQ" placeholder="LQ"><input class="pg" data-q="label" value="${esc(q.label)}" aria-label="Cue label" placeholder="label"></td>`;
     for (const p of vs){ const c = q.cells[p.id] || {}, v = f => esc(c[f]||'');
       h += `<td class="cell" data-s="${p.id}"><div class="blk">
-        <div class="act"><span class="ic" draggable="true" title="Drag to move this entry to another cue or spot (hold Alt or Ctrl to copy)">${icon(actCat(c.action),18,isBump(c.action))}</span><input data-f="action" list="dlA" value="${v('action')}" placeholder="Action" aria-label="Action"></div>
+        <div class="act${c.auto&&c.action?' auto':''}"><span class="ic" draggable="true" title="Drag to move this entry to another cue or spot (hold Alt or Ctrl to copy)">${icon(actCat(c.action),18,isBump(c.action))}</span><input data-f="action" list="dlA" value="${v('action')}" placeholder="Action" aria-label="Action"></div>
         <input data-f="intensity" value="${v('intensity')}" placeholder="Int" aria-label="Intensity">
         <input data-f="time" value="${v('time')}" placeholder="Time" aria-label="Time">
         <input class="ch" data-f="character" list="dlC" value="${v('character')}" aria-label="Character">
@@ -508,7 +545,7 @@ function cueView(){
       <label class="hint" for="jump">Jump to LQ</label><input id="jump" style="width:90px" placeholder="e.g. 17">
       <button data-act="add">+ Cue after selected</button></div>
     <div class="gridwrap"><table class="grid"><thead><tr><th class="num stk">#</th><th class="lq stk" style="text-align:center">LQ</th>
-      ${vs.map(p=>`<th class="spoth"><div class="nm">${esc(p.name)} <span class="op">${esc(p.operator)}${p.location?' · '+esc(p.location):''}</span></div><div class="frames">${p.frames.map((f,i)=>f?`<span>${i+1} ${esc(f)}</span>`:'').join('')}</div></th>`).join('')}
+      ${vs.map(p=>`<th class="spoth"><div class="nm"><span class="spn">${show.spots.indexOf(p)+1}</span>${esc(p.name)} <span class="op">${esc(p.operator)}${p.location?' · '+esc(p.location):''}</span></div><div class="frames">${p.frames.map((f,i)=>f?`<span>${i+1} ${esc(f)}</span>`:'').join('')}</div></th>`).join('')}
     </tr></thead><tbody>${rows}</tbody></table>
     <div class="addend"><button class="addq" data-act="addEnd" title="Add a cue at the end" aria-label="Add a cue at the end">+</button></div>
     ${vs.length?'':'<div class="empty">All spots are hidden. Turn one on above.</div>'}</div></div>
@@ -1410,7 +1447,7 @@ main.addEventListener('focusin', e=>{
 main.addEventListener('input', e=>{
   const t = e.target, ds = t.dataset;
   if (readOnly || VIEWER) return;
-  if (ds.f){ const q = cueOf(t), sid = t.closest('td.cell').dataset.s; (q.cells[sid] ||= {})[ds.f] = t.value; if(ds.f==='action'||ds.f==='frame'||ds.f==='character'||ds.f==='size'||ds.f==='intensity') refreshDerived(); }
+  if (ds.f){ const q = cueOf(t), sid = t.closest('td.cell').dataset.s; (q.cells[sid] ||= {})[ds.f] = t.value; if (ds.f==='action' && q.cells[sid].auto){ delete q.cells[sid].auto; t.closest('.act')?.classList.remove('auto'); } if(ds.f==='action'||ds.f==='frame'||ds.f==='character'||ds.f==='size'||ds.f==='intensity') refreshDerived(); }
   else if (ds.q && t.type!=='checkbox'){ const q = cueOf(t); q[ds.q] = t.value; if(ds.q==='lq'){ const h=main.querySelector('aside h2'); if(h&&h.closest('[data-c]')?.dataset.c===q.id) h.firstChild.textContent='Cue '+(t.value||'—')+' '; } }
   else if (ds.m){ show.meta[ds.m] = t.value; }
   else if (ds.p){ show.spots.find(p=>p.id===t.closest('[data-sp]').dataset.sp)[ds.p] = t.value; }
@@ -1447,6 +1484,7 @@ main.addEventListener('change', e=>{
       view!=='cues' || ds.q==='bookmark' || ds.rto!==undefined || ds.q==='rehGiven');
     return;
   }
+  if (ds.f && view==='cues'){ autoRefreshGrid(); refreshDerived(); }
   if (pending && pending.s !== snap()){ undo.push(pending); redo=[]; pending = mark(); renderTop(); }
   if ((ds.colf || ds.fr!==undefined) && view==='setup'){ renderSoon(); return; }
   if (ds.q==='scene' || ds.q==='rehNote' || ds.q==='callerNote' || ds.q==='lq' || ds.q==='label' || ds.p==='name' || ds.fr!==undefined || ds.p==='operator' || ds.p==='location' || ds.lst==='actions'){
@@ -1579,6 +1617,334 @@ $('#photoIn').addEventListener('change', e=>{ const f=e.target.files[0]; if(!f||
   img.onload=()=>{ const s=Math.min(1,240/Math.max(img.width,img.height)), c=document.createElement('canvas'); c.width=img.width*s; c.height=img.height*s; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     const url=c.toDataURL('image/jpeg',.82); URL.revokeObjectURL(img.src); mutate(()=>{ const ch=show.characters.find(x=>x.id===photoFor); if(ch) ch.photo=url; }); };
   img.src=URL.createObjectURL(f); });
+
+/* ---------- command line: Eos-style keyboard entry on the cue sheet ----------
+   A 75 (or @ 75) level, I 3 time, W who, L location, C frame, S size, N note, ! action. Keys can run together (a5i3).
+   Leave the action off and it is worked out from what changed; those cells carry auto:true and re-work when earlier cues change. */
+const CMD = {on: (()=>{ try { return localStorage.getItem('spotongo.cmdline')==='on'; } catch { return false; } })(), spot:null, sugg:[], si:0, r:null};
+const cmdEl = $('#cmd'), cl = $('#cl');
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const TEXTK = {L:'location', C:'frame', S:'size', W:'character', N:'note', '!':'action'};
+const TEXT_FIELDS = new Set(Object.values(TEXTK));
+const KEYNAME = {intensity:'A', time:'I', character:'W', location:'L', frame:'C', size:'S', note:'N', action:'!'};
+const DRIVERS = ['intensity','character','size','frame'];
+const OFF_ACTION = /^(fade out|bump out|iris\/fade out|up & out)$/i;
+const pctOf = v => { v = String(v||'').trim().toUpperCase(); if (!v) return null; if (v==='FL' || v==='FULL') return 100; const n = parseFloat(v); return isNaN(n) ? null : n; };
+const secsOf = v => { v = String(v||'').trim(); if (!v) return null; const m = v.match(/^(\d+):(\d+(?:\.\d+)?)/); if (m) return +m[1]*60 + +m[2]; const n = parseFloat(v); return isNaN(n) ? null : n; };
+const lvlText = n => (Math.round(Math.min(100, Math.max(0, n))*10)/10) + '%';
+const lqNum = s => { const n = parseFloat(String(s).replace(/^[^\d.]+/, '')); return isNaN(n) ? null : n; };
+const cmdAllowed = () => view==='cues' && !VIEWER && !readOnly;
+const cellTd = (qid, sid) => main.querySelector(`tr.cue[data-c="${qid}"] td.cell[data-s="${sid}"]`);
+
+/* the action from what changed, given the spot's state just before this cue */
+function deduce(p, c, sizes){
+  const ni = pctOf(c.intensity), zero = secsOf(c.time)===0;
+  if (!p.lit){ if (ni===0) return ''; return (ni!=null || (c.character||'').trim()) ? (zero ? 'Bump Up' : 'Pick Up') : ''; }
+  if (ni===0) return zero ? 'Bump Out' : 'Fade Out';
+  if (ni!=null && p.int!=null && ni > p.int) return zero ? 'Bump Up' : 'Fade Up';
+  if (ni!=null && p.int!=null && ni < p.int) return zero ? 'Bump Dn' : 'Fade Down';
+  if (c.character && c.character!==p.ch) return 'Swap to';
+  if (c.size && p.sz && c.size!==p.sz){ const a = sizes.indexOf(c.size), b = sizes.indexOf(p.sz); if (a>=0 && b>=0) return a > b ? 'Iris Out' : 'Iris In'; }
+  if (c.frame && c.frame.trim()!==p.fr) return zero ? 'Bump Color' : 'Change Color';
+  if (c.location && c.location!==p.loc) return 'Stay with';
+  return '';
+}
+/* re-work every auto action in cue order (same tracking rules as derive); returns the cells that changed */
+function autoActions(sh=show){
+  const sizes = show.sizes.map(s=>s.code), changed = [];
+  for (const sp of sh.spots){
+    const st = {lit:false, int:null, ch:'', sz:'', fr:'', loc:''};
+    for (const q of sh.cues){
+      const c = q.cells[sp.id];
+      if (c && c.auto){ const a = deduce({...st}, c, sizes); if ((c.action||'') !== a){ if (a) c.action = a; else delete c.action; changed.push([q.id, sp.id]); } }
+      if (!c) continue;
+      const ni = pctOf(c.intensity), a = (c.action||'').trim();
+      if (a) st.lit = !(OFF_ACTION.test(a) || ni===0); else if (ni===0) st.lit = false;
+      if (ni) st.int = ni; if (c.character) st.ch = c.character; if (c.size) st.sz = c.size; if (c.location) st.loc = c.location; if (c.frame && c.frame.trim()) st.fr = c.frame.trim();
+      if (!st.lit){ st.ch = ''; st.sz = ''; st.loc = ''; st.int = null; }
+    }
+  }
+  return changed;
+}
+/* after typing in the grid: re-work auto actions and update just those fields, so focus stays put */
+function autoRefreshGrid(){
+  for (const [qid, sid] of autoActions()){ const td = cellTd(qid, sid); if (!td) continue; const c = show.cues.find(q=>q.id===qid).cells[sid];
+    const a = td.querySelector('[data-f=action]'); if (a && document.activeElement!==a) a.value = c.action || ''; td.querySelector('.act')?.classList.toggle('auto', !!(c.auto && c.action)); }
+}
+
+/* --- parser --- */
+const isNumTok = t => t && !t.q && /^(\d+(\.\d*)?|\.\d+)$/.test(t.w);
+const isTimeTok = t => t && !t.q && /^(\d+(\.\d*)?|\.\d+|\d+:\d{0,2}(\.\d+)?)$/.test(t.w);
+const KEYRUN = /@@?|[QITAFOqitafo+]|\d[\d:]*(?:\.\d*)?|\.\d+|\./g;
+function cmdTokens(s){
+  const out = [], re = /"([^"]*)"?|(\S+)/g; let m;
+  while ((m = re.exec(s))){
+    if (m[2] === undefined){ out.push({w:m[1], q:true}); continue; }
+    const w = m[2];
+    if (w === '↵'){ out.push({w, end:true}); continue; }                                       // Enter mark: ends a label
+    if ((/\d/.test(w) || /^[a@][fo.a@]/i.test(w)) && /^(?:@@?|[QITAFOqitafo+]|\d[\d:]*(?:\.\d*)?|\.\d+|\.)+$/.test(w)){ for (const x of w.match(KEYRUN)) out.push({w:x}); continue; }   // a5i3, af, q12t14i2
+    const kt = w.match(/^((?:@@?|[QITAFOqitafo+]|\d[\d:]*(?:\.\d*)?|\.\d+|\.)*\d[\d.:]*|[aA@][fFoOaA@.])([LWCSNlwcsn!].*)$/);   // a5Ldsr
+    if (kt){ for (const x of kt[1].match(KEYRUN)) out.push({w:x}); out.push({w:kt[2]}); continue; }
+    for (let part of w.split(/(@@?)/).filter(Boolean)){
+      if (part.length > 1 && part[0]==='!'){ out.push({w:'!'}); part = part.slice(1); }
+      out.push({w:part});
+    }
+  }
+  return out;
+}
+function cmdBreaks(T, i){   // inside free text, a key ends the text only when it reads as a key
+  const t = T[i]; if (!t || t.q) return false; if (t.end) return true; const U = t.w.toUpperCase();
+  if (U==='@' || U==='@@' || U==='AA' || U in TEXTK) return true;
+  if (U==='A'){ const n = T[i+1]; return !n || isNumTok(n) || /^(\.|A|@|F|FL|FULL|O|OUT)$/i.test(n.w); }
+  if (U==='I' || U==='Q' || U==='T') return isTimeTok(T[i+1]);
+  if (U==='F' || U==='O') return !T[i+1] || cmdBreaks(T, i+1);
+  return false;
+}
+function cmdParse(s){
+  const T = cmdTokens(s), r = {cue:null, thru:null, spots:[], set:{}, errs:[], open:null, add:false};
+  if (s.trim()==='+'){ r.add = true; return r; }
+  let i = 0, head = true;
+  const num = () => isNumTok(T[i]) ? T[i++].w : null;
+  while (i < T.length){
+    const t = T[i++]; let U = t.q ? '' : t.w.toUpperCase();
+    if (t.end) continue;
+    const lg = !t.q && !(U in TEXTK) && t.w.match(/^([LWCSNlwcsn!])(.+)$/);                         // Ldsr: text key with no space
+    if (lg && !['AA','@@','FULL','OUT','FL'].includes(U)){ U = lg[1].toUpperCase(); T.splice(i, 0, {w:lg[2]}); head = false; }
+    if (U==='Q'){ const n = isTimeTok(T[i]) ? T[i++].w : null; if (n==null){ r.errs.push('Q needs a cue number'); r.open = {k:'q'}; continue; }
+      r.cue = n; if (T[i] && !T[i].q && T[i].w.toUpperCase()==='T'){ i++; const m = num(); if (m==null){ r.errs.push('Thru needs a cue number'); r.open = {k:'q'}; } else r.thru = m; } continue; }
+    if (head && !t.q && /^\d+$/.test(t.w)){
+      r.spots.push(+t.w);
+      while (T[i] && !T[i].q && (T[i].w==='+' || T[i].w.toUpperCase()==='T')){ const op = T[i++].w, m = num(); if (m==null){ r.errs.push('Which spot?'); r.open = {k:'spot'}; break; }
+        if (op==='+') r.spots.push(+m); else { const a = r.spots[r.spots.length-1]; for (let k = a+1; k <= +m; k++) r.spots.push(k); } }
+      continue; }
+    head = false;
+    if (U==='@' || U==='A'){
+      const nx = T[i], NU = nx && !nx.q ? nx.w.toUpperCase() : '';
+      if (NU==='@' || NU==='A' || NU==='F' || NU==='FL' || NU==='FULL'){ i++; r.set.intensity = '100%'; continue; }
+      if (NU==='.' || NU==='O' || NU==='OUT'){ i++; r.set.intensity = '0%'; continue; }
+      const n = num(); if (n==null){ r.errs.push(U+' needs a level'); r.open = {k:'int'}; continue; }
+      r.set.intensity = lvlText(/^\d$/.test(n) ? +n*10 : parseFloat(n));                                 // like Eos: one digit means tens
+      continue; }
+    if (U==='@@' || U==='AA' || U==='F' || U==='FULL'){ r.set.intensity = '100%'; continue; }
+    if (U==='O' || U==='OUT'){ r.set.intensity = '0%'; continue; }
+    if (U==='I'){ const n = isTimeTok(T[i]) ? T[i++].w : null; if (n==null){ r.errs.push('I needs a time'); r.open = {k:'time'}; continue; }
+      r.set.time = n.includes(':') ? n : (+n)+'s'; continue; }
+    if (U in TEXTK){ const f = TEXTK[U], w = [];
+      while (i < T.length && !cmdBreaks(T, i)) w.push(T[i++].w);
+      r.set[f] = w.join(' '); if (i >= T.length && !/\s$/.test(s)) r.open = {k:f, text:r.set[f]}; continue; }
+    r.errs.push(`"${t.w}" is not a key. Press ? for the list`);
+  }
+  return r;
+}
+function pickName(list, txt){ const t = txt.trim().toLowerCase(); if (!t) return '';
+  return list.find(x=>x.toLowerCase()===t) || list.find(x=>x.toLowerCase().startsWith(t)) || list.find(x=>x.toLowerCase().includes(t)) || ''; }
+function cmdResolve(set){
+  const o = {...set};
+  if (o.character) o.character = pickName(show.characters.map(c=>c.character).filter(Boolean), o.character) || o.character.toUpperCase();
+  if (o.size) o.size = pickName(show.sizes.map(s=>s.code).filter(Boolean), o.size) || o.size;
+  if (o.action) o.action = pickName(show.actions, o.action) || o.action;
+  if (o.frame) o.frame = o.frame.replace(/\s*\+\s*/g, '+').toUpperCase();
+  return o;
+}
+function cueIndexOf(n){ const t = String(n).trim().toLowerCase(); let i = show.cues.findIndex(q=>q.lq.trim().toLowerCase()===t);
+  if (i<0 && lqNum(t)!=null) i = show.cues.findIndex(q=>/^\d/.test(q.lq.trim()) && lqNum(q.lq)===lqNum(t)); return i; }
+function cmdTargets(r){
+  const qs = []; let err = '';
+  if (r.cue!=null && r.thru!=null){ const a = lqNum(r.cue), b = lqNum(r.thru);
+    show.cues.forEach((q,i)=>{ const n = /^\d/.test(q.lq.trim()) ? lqNum(q.lq) : null; if (n!=null && n >= Math.min(a,b) && n <= Math.max(a,b)) qs.push(i); }); if (!qs.length) err = 'No cues in that range'; }
+  else if (r.cue!=null){ const i = cueIndexOf(r.cue); if (i>=0) qs.push(i); }
+  else { const i = show.cues.findIndex(q=>q.id===selCue); if (i>=0) qs.push(i); }
+  const ss = r.spots.length ? r.spots.map(n=>show.spots[n-1]?.id) : [CMD.spot];
+  if (ss.some(s=>!s)) err = `This show has ${show.spots.length} spot${show.spots.length===1?'':'s'}`;
+  return {qs, ss, range: r.thru!=null, err};
+}
+/* write a command's values into a cell. No "!" means the action is worked out, unless only time, location or note changed on a hand-typed action */
+function cmdApplyCell(c, set){
+  for (const [f,v] of Object.entries(set)) if (f!=='action'){ if (v) c[f] = v; else delete c[f]; }
+  if ('action' in set){ if (set.action){ c.action = set.action; delete c.auto; } else c.auto = true; }
+  else if (!(c.action||'').trim() || c.auto || DRIVERS.some(f=>f in set)) c.auto = true;
+  return c;
+}
+function cmdApply(sh, tg, set){
+  for (const qi of tg.qs) for (const sid of tg.ss){
+    const q = sh.cues[qi]; if (!q || !sid) continue; const c = q.cells[sid] || {};
+    if (tg.range && !hasAny(c)) continue;                                                              // thru only touches existing entries
+    q.cells[sid] = cmdApplyCell({...c}, set);
+  }
+  autoActions(sh);
+}
+
+/* --- show it --- */
+function cmdSync(){
+  const ok = cmdAllowed(); cmdEl.hidden = !ok; document.body.classList.toggle('cmdon', ok && CMD.on); cmdEl.classList.toggle('off', !CMD.on);
+  main.querySelectorAll('td.cell.on').forEach(td=>td.classList.remove('on'));
+  if (!ok) return;
+  if (!show.spots.some(p=>p.id===CMD.spot) || hidden.has(CMD.spot)) CMD.spot = visSpots()[0]?.id || show.spots[0]?.id;
+  if (!show.cues.some(q=>q.id===selCue)) selCue = show.cues[0]?.id;
+  if (!CMD.on) return;
+  const td = cellTd(selCue, CMD.spot); td?.classList.add('on');
+  const q = show.cues.find(x=>x.id===selCue), si = show.spots.findIndex(p=>p.id===CMD.spot);
+  $('#cmdP').textContent = `Q ${q?.lq||'—'} · ${si+1} ${show.spots[si]?.name||''} ›`;
+  cmdPreview();
+  if (td){ const g = main.querySelector('.gridwrap'), r = td.getBoundingClientRect(), gr = g.getBoundingClientRect(), head = g.querySelector('thead')?.offsetHeight || 0, left = (g.querySelector('td.lq')?.getBoundingClientRect().right || gr.left) - gr.left;
+    if (r.top < gr.top + head) g.scrollTop -= gr.top + head - r.top + 30; else if (r.bottom > gr.bottom) g.scrollTop += r.bottom - gr.bottom + 30;
+    if (r.left < gr.left + left) g.scrollLeft -= gr.left + left - r.left + 10; else if (r.right > gr.right) g.scrollLeft += r.right - gr.right + 10; }
+}
+function cmdUnpreview(){
+  main.querySelectorAll('.grid input.pend').forEach(i=>{ i.value = i.dataset.orig ?? i.value; delete i.dataset.orig; i.classList.remove('pend'); });
+  main.querySelectorAll('td.cell.tgt').forEach(td=>td.classList.remove('tgt'));
+}
+function cmdPreview(){
+  cmdUnpreview();
+  const s = cl.value, pv = $('#cmdPv'); CMD.r = null;
+  if (!CMD.on || !s.trim()){ cl.classList.remove('bad'); pv.innerHTML = cmdLegend(); cmdSuggest(); return; }
+  const r = CMD.r = cmdParse(s);
+  if (r.add){ pv.innerHTML = '<span class="cc a">Add a point cue after this one</span><span class="h">Enter to add</span>'; cmdSuggest(); return; }
+  const tg = cmdTargets(r), set = cmdResolve(r.set), ch = [];
+  if (r.cue!=null) ch.push(r.thru!=null ? `<span class="cc"><b>Cues</b>${esc(r.cue)} thru ${esc(r.thru)} · ${tg.qs.length}</span>` : cueIndexOf(r.cue)>=0 ? `<span class="cc"><b>Cue</b>${esc(r.cue)}</span>` : `<span class="cc a">New cue ${esc(r.cue)}</span>`);
+  if (r.spots.length) ch.push(`<span class="cc"><b>Spot${r.spots.length>1?'s':''}</b>${r.spots.join(', ')}</span>`);
+  for (const [f,v] of Object.entries(set)) ch.push(`<span class="cc"><b>${KEYNAME[f]}</b>${v ? esc(v) : f==='action' ? '<i>auto</i>' : '<i>clear</i>'}</span>`);
+  if (Object.keys(set).length && !tg.err && tg.qs.length){
+    const sh = {spots: show.spots, cues: JSON.parse(JSON.stringify(show.cues))}; cmdApply(sh, tg, set);
+    for (const qi of tg.qs) for (const sid of tg.ss){ const q = show.cues[qi], td = q && cellTd(q.id, sid); if (!td) continue;
+      const before = q.cells[sid] || {}, after = sh.cues[qi].cells[sid] || {}; if (tg.range && !hasAny(before)) continue;
+      if (tg.qs.length > 1 || tg.ss.length > 1) td.classList.add('tgt');
+      for (const f of CELL_FIELDS){ if ((before[f]||'') === (after[f]||'')) continue; const inp = td.querySelector(`[data-f="${f}"]`); if (!inp) continue;
+        inp.dataset.orig = inp.value; inp.value = after[f] || ''; inp.classList.add('pend'); } }
+    if (tg.qs.length===1 && tg.ss.length===1){ const a = sh.cues[tg.qs[0]].cells[tg.ss[0]] || {}; if (a.action) ch.push(`<span class="cc a">${a.auto ? 'Action → ' : 'Action '}${esc(a.action)}${a.auto ? ' (auto)' : ''}</span>`); }
+    if (tg.range) ch.push('<span class="h">Only cues where the spot already has an entry</span>');
+  }
+  if (tg.err) ch.push(`<span class="e">${esc(tg.err)}</span>`);
+  r.errs.forEach(e=>ch.push(`<span class="${r.open?'h':'e'}">${esc(e)}</span>`));
+  cl.classList.toggle('bad', !!(r.errs.length && !r.open) || !!tg.err);
+  pv.innerHTML = ch.join('') || '<span class="h">…</span>';
+  cmdSuggest();
+}
+function cmdLegend(){
+  const k = MAC ? '⌃' : 'Ctrl+';
+  return `<span class="h">Enter: next cue · Tab: next spot · ? keys · ~ off</span>` + show.characters.slice(0,9).filter(c=>c.character).map((c,i)=>`<span class="cc"><b>${k}${i+1}</b>${esc(c.character)}</span>`).join('');
+}
+function cmdSuggest(){
+  const r = CMD.r, el = $('#cmdSugg'); let L = [];
+  if (r && r.open && r.open.text!=null && CMD.on){ const k = r.open.k, t = r.open.text.toLowerCase();
+    if (k==='character') L = show.characters.filter(c=>c.character).map((c,i)=>[c.character, i<9 ? (MAC?'⌃':'Ctrl+')+(i+1) : '']);
+    else if (k==='size') L = show.sizes.filter(s=>s.code).map(s=>[s.code, s.desc]);
+    else if (k==='action') L = show.actions.map(a=>[a, '']);
+    else if (k==='frame'){ const sp = show.spots.find(p=>p.id===CMD.spot); L = (sp?.frames||[]).map((f,i)=>f ? [String(i+1), f] : null).filter(Boolean); }
+    else if (k==='location'){ const n = new Map(); show.cues.forEach(q=>Object.values(q.cells).forEach(c=>{ const l = (c.location||'').trim(); if (l) n.set(l, (n.get(l)||0)+1); })); L = [...n].sort((a,b)=>b[1]-a[1]).map(([l])=>[l, '']); }
+    if (t) L = L.filter(([v,x])=>v.toLowerCase().includes(t) || String(x).toLowerCase().includes(t)).filter(([v])=>v.toLowerCase()!==t).sort((a,b)=>b[0].toLowerCase().startsWith(t) - a[0].toLowerCase().startsWith(t));
+    L = L.slice(0, 8); }
+  CMD.sugg = L; if (CMD.si >= L.length) CMD.si = 0;
+  el.hidden = !L.length;
+  el.innerHTML = L.map(([v,x],i)=>`<div class="${i===CMD.si?'on':''}" data-i="${i}"><span>${esc(v)}</span><small>${esc(x)}${i===CMD.si?' · Tab':''}</small></div>`).join('');
+}
+function cmdTakeSugg(i){ const v = CMD.sugg[i][0], t = CMD.r.open.text || '', s = cl.value;
+  cl.value = (t ? s.slice(0, s.length - t.length) : s.replace(/\s*$/, ' ')) + v + ' \u21b5 '; CMD.si = 0; cmdPreview(); }   // a picked name is complete, so end the text
+function cmdSay(m){ toast(m); }
+
+/* --- doing it --- */
+function newLqAfter(qi){ const a = lqNum(show.cues[qi]?.lq) ?? 0, nx = show.cues.slice(qi+1).find(q=>/^\d/.test(q.lq.trim())), b = nx ? lqNum(nx.lq) : Infinity;
+  if (Math.floor(a)+1 < b) return String(Math.floor(a)+1); if (a+.5 < b) return String(a+.5); return String(Math.round((a+b)/2*100)/100); }
+function insertCueAt(at, lq){ const q = newCue(lq); q.scene = show.cues[Math.max(0, at-1)]?.scene || ''; show.cues.splice(at, 0, q); return q; }
+function createCueNum(n){ const v = lqNum(n); let at = show.cues.length;
+  if (v!=null){ const i = show.cues.findIndex(q=>/^\d/.test(q.lq.trim()) && lqNum(q.lq) > v); if (i>=0) at = i; }
+  return insertCueAt(at, String(n)); }
+function cmdMove(dq, ds){
+  let qi = show.cues.findIndex(q=>q.id===selCue); const vs = visSpots(); let si = vs.findIndex(p=>p.id===CMD.spot);
+  if (dq > 0 && qi===show.cues.length-1){ let q; mutate(()=>{ q = insertCueAt(show.cues.length, newLqAfter(qi)); }); }
+  qi += dq; si += ds;
+  if (si >= vs.length){ si = 0; if (qi < show.cues.length-1) qi++; }
+  if (si < 0){ si = vs.length-1; if (qi > 0) qi--; }
+  qi = Math.max(0, Math.min(qi, show.cues.length-1));
+  CMD.spot = vs[si]?.id || CMD.spot; selCue = null; selectCue(show.cues[qi].id); cmdSync();
+}
+function cmdCommit(next){
+  const s = cl.value;
+  if (!s.trim()){ if (next==='down') cmdMove(1,0); else if (next==='right') cmdMove(0,1); else if (next==='left') cmdMove(0,-1); return; }
+  const r = cmdParse(s);
+  if (r.add){ const qi = show.cues.findIndex(q=>q.id===selCue); let q; mutate(()=>{ q = insertCueAt(qi+1, newLqAfter(qi)); }); cl.value = ''; selCue = null; selectCue(q.id); cmdSync(); cmdSay(`Added cue ${q.lq}`); return; }
+  if (r.errs.length){ toast(r.errs[0]); cl.classList.add('bad'); return; }
+  const set = cmdResolve(r.set), nav = !Object.keys(set).length;
+  let tg = cmdTargets(r); if (tg.err){ toast(tg.err); return; }
+  if (r.cue!=null && r.thru==null && !tg.qs.length){ let q; mutate(()=>{ q = createCueNum(r.cue); }); tg = cmdTargets(r); cmdSay(`Made cue ${q.lq}`); }
+  if (nav){ cl.value = ''; if (tg.qs.length){ selCue = null; selectCue(show.cues[tg.qs[0]].id); } if (r.spots.length) CMD.spot = tg.ss[0]; cmdSync(); return; }
+  cl.value = ''; cmdUnpreview();
+  mutate(()=>cmdApply(show, tg, set));
+  if (tg.qs.length===1){ selCue = null; selectCue(show.cues[tg.qs[0]].id); if (tg.ss.length===1) CMD.spot = tg.ss[0]; }
+  if (r.cue==null && next==='down') cmdMove(1,0); else if (next==='right') cmdMove(0,1); else if (next==='left') cmdMove(0,-1); else cmdSync();
+}
+function cmdClearCell(){ const q = show.cues.find(x=>x.id===selCue); if (!q || !hasAny(q.cells[CMD.spot])) return; mutate(()=>{ delete q.cells[CMD.spot]; autoActions(); }); cmdSync(); }
+function cmdCopyAbove(){ const qi = show.cues.findIndex(q=>q.id===selCue); if (qi < 1){ toast('No cue above'); return; } const from = show.cues[qi-1].cells[CMD.spot];
+  if (!hasAny(from)){ toast('Nothing above to copy'); return; } mutate(()=>{ show.cues[qi].cells[CMD.spot] = JSON.parse(JSON.stringify(from)); autoActions(); }); cmdSync(); }
+function cmdChar(i){ const c = show.characters[i]?.character; if (!c) return; if (!CMD.on) setCmd(true);
+  cl.value = cl.value.replace(/(^|\s)W(\s+[^@]*?)?(?=\s+(@|!|I\s+\d|A\s*[\d.AFO@]|L\s|C\s|S\s|N\s|O$|F$)|$)/i, '').trim();
+  cl.value = (cl.value ? cl.value + ' ' : '') + 'W ' + c + ' '; cmdPreview(); cl.focus(); }
+function setCmd(on, typed=''){
+  CMD.on = on; try { localStorage.setItem('spotongo.cmdline', on ? 'on' : 'off'); } catch {}
+  cl.value = on ? typed : ''; cmdSync();
+  if (on) cl.focus(); else { cl.blur(); }
+}
+function cmdKeys(){
+  const k = MAC ? '⌃' : 'Ctrl';
+  const rows = [['A 75 or @ 75','Intensity. One digit is tens, like Eos: A 7 is 70%, A 07 is 7%'],['A A, AF or F','Full'],['A . or O','Out'],['I 3','Time in seconds, or 1:30. I 0 makes it a bump'],
+    ['W name',`Character, with suggestions. ${k}+1–9 (or Alt+1–9) for the first 9 on the Characters tab`],['L text','Location'],['C 1+5','Color frame'],['S HB','Size'],['N text','Note'],
+    ['! text','Set the action by hand. ! alone goes back to working it out'],['Ldsr Enter','No space needed after a key. Enter ends the text, like a label on Eos; Enter again commits'],
+    ['L alone','Any text key with nothing after it clears that field'],['a5i3','Keys can run together'],['2 A 50','A leading number picks the spot. 1 + 2 or 1 T 3 for several'],
+    ['Q 22','Go to a cue, or make it if it is new'],['Q 17 T 19 I 2','Thru: changes every entry of this spot in the range'],['+','Add a point cue after this one'],
+    ['Enter','Commit, then the same spot on the next cue'],['Tab','Commit, then the next spot. With a suggestion showing, Tab takes it'],['Arrows','Move around when the line is empty'],
+    [`${MAC?'⌘':'Ctrl'}+D`,'Copy this spot from the cue above'],['Delete','Clear the cell (line empty)'],['Esc','Clear the line; on an empty line, turn the command line off'],['~','Turn the command line on or off'],
+    ['Double-click','A field: turn the command line off and edit that field']];
+  const ded = [['Spot was off, gets a level or a character','Pick Up (Bump Up with I 0)'],['Goes to 0','Fade Out (Bump Out with I 0)'],['Higher or lower than before','Fade Up / Fade Down (Bump with I 0)'],
+    ['New character while up','Swap to'],['Bigger or smaller size','Iris Out / Iris In'],['New frame','Change Color'],['Only the location changes','Stay with']];
+  const d = document.createElement('div'); d.className = 'dlg';
+  d.innerHTML = `<div role="dialog" aria-modal="true" class="keysdlg"><h2>Command line keys</h2><p class="hint">Borrowed from the Eos keyboard. Leave the action off and spotONgo works it out from what changed; those show an <b>auto</b> tag and update when earlier cues change.</p>
+    <table class="list"><tbody>${rows.map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+    <h3>How the action is worked out</h3><table class="list"><tbody>${ded.map(([a,b])=>`<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table>
+    <div class="btnrow" style="justify-content:flex-end"><button class="pri" data-r="1">Done</button></div></div>`;
+  document.body.append(d); d.querySelector('.pri').focus();
+  const close = () => { d.remove(); if (CMD.on) cl.focus(); };
+  d.addEventListener('click', e=>{ if (e.target===d || e.target.closest('[data-r]')) close(); });
+  d.addEventListener('keydown', e=>{ if (e.key==='Escape' || e.key==='?'){ e.preventDefault(); close(); } });
+}
+
+cl.addEventListener('input', ()=>{ CMD.si = 0; cmdPreview(); });
+cl.addEventListener('keydown', e => {
+  const empty = !cl.value.trim(), mod = e.ctrlKey || e.metaKey;
+  if ((e.ctrlKey || e.altKey) && !e.metaKey && /^Digit[1-9]$/.test(e.code)){ e.preventDefault(); cmdChar(+e.code.slice(5)-1); return; }
+  if (mod && e.key.toLowerCase()==='z' && !empty){ e.stopPropagation(); return; }                     // undo typing in the line, not the show
+  if (mod && e.key.toLowerCase()==='d'){ e.preventDefault(); cmdCopyAbove(); return; }
+  if (CMD.sugg.length && (e.key==='ArrowDown' || e.key==='ArrowUp')){ e.preventDefault(); CMD.si = (CMD.si + (e.key==='ArrowDown'?1:-1) + CMD.sugg.length) % CMD.sugg.length; cmdSuggest(); return; }
+  if (CMD.sugg.length && e.key==='Tab' && !e.shiftKey && CMD.r?.open?.text){ e.preventDefault(); cmdTakeSugg(CMD.si); return; }
+  if (e.key==='Enter'){ e.preventDefault(); const o = CMD.r?.open;
+    if (o && TEXT_FIELDS.has(o.k) && (o.text||'').trim()){ cl.value = cl.value.replace(/\s*$/, '') + ' ↵ '; CMD.si = 0; cmdPreview(); return; }   // Enter after text ends the text; Enter again commits
+    cmdCommit('down'); return; }
+  if (e.key==='Tab'){ e.preventDefault(); cmdCommit(e.shiftKey ? 'left' : 'right'); return; }
+  if (e.key==='Escape'){ e.preventDefault(); if (cl.value){ cl.value = ''; cmdPreview(); } else setCmd(false); return; }
+  if (empty){
+    if (e.key==='?'){ e.preventDefault(); cmdKeys(); return; }
+    const mv = {ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1]}[e.key];
+    if (mv){ e.preventDefault(); if (mv[0] > 0 && selCue===show.cues.at(-1)?.id) return; cmdMove(...mv); return; }
+    if (e.key==='Delete' || (e.key==='Backspace' && mod)){ e.preventDefault(); cmdClearCell(); return; }
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!cmdAllowed() || document.querySelector('.dlg') || e.target.matches?.('textarea')) return;
+  if ((e.key==='~' || e.key==='`') && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); setCmd(!CMD.on); return; }
+  if (e.target===cl || e.target.matches?.('input,select') || e.ctrlKey || e.metaKey || e.altKey || e.key.length!==1) return;
+  if (CMD.on){ cl.focus(); return; }                                                                   // typing goes to the line
+  if (/[@!+0-9aAiIlLwWcCsSnNqQ]/.test(e.key)){ e.preventDefault(); setCmd(true, e.key); cmdPreview(); }   // off: a key with no field in use turns it on
+}, true);
+main.addEventListener('mousedown', e => {   // with the command line on, a click picks a cell; a double-click edits the field
+  if (!CMD.on || !cmdAllowed() || e.button!==0) return;
+  const tr = e.target.closest('tr.cue'); if (!tr || e.target.closest('button, td.num, .ic')) return;
+  if (e.detail >= 2 && e.target.matches('input')){ setCmd(false); setTimeout(()=>{ e.target.focus(); e.target.select?.(); }); return; }
+  e.preventDefault(); const td = e.target.closest('td.cell'); if (td) CMD.spot = td.dataset.s;
+  selectCue(tr.dataset.c); cmdSync(); cl.focus();
+}, true);
+main.addEventListener('click', e => { if (CMD.on && cmdAllowed() && e.target.closest('td.num') && !e.target.closest('button')) setTimeout(()=>{ cmdSync(); cl.focus(); }); });
+cmdEl.addEventListener('click', e => { if (!CMD.on){ setCmd(true); return; } const b = e.target.closest('[data-cmd]'); if (!b) return;
+  if (b.dataset.cmd==='keys') cmdKeys(); else if (b.dataset.cmd==='off') setCmd(false); });
+$('#cmdSugg').addEventListener('mousedown', e => { const d = e.target.closest('[data-i]'); if (d){ e.preventDefault(); cmdTakeSugg(+d.dataset.i); cl.focus(); } });
 
 /* ---------- start ---------- */
 // light / dark / auto (follow the system where it has a dark mode; older macOS has none, so auto is light there)
